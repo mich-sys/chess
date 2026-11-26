@@ -1,12 +1,13 @@
 {
   "name": "atelier-chess",
   "version": "1.0.0",
-  "description": "Single-player FIDE chess with a 6-level AI engine, opening book, live evaluation, and interactive analysis",
+  "description": "Single-player FIDE & Chess960 suite with a 6-level AI engine, Teacher Academy, Puzzle Rush, and accuracy analysis",
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
     "dev": "node server.mjs",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "build": "npm test && node scripts/build.mjs"
   },
   "engines": {
     "node": ">=20.0.0"

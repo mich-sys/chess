@@ -18,10 +18,12 @@ npm test
 
 ## Deploying to Netlify
 
-Atelier Chess is a pure static ES-module web app (no server runtime required in production) and includes a ready-to-use `netlify.toml` and `.netlifyignore`:
+Atelier Chess is a pure static ES-module web app (no server runtime required in production). `netlify.toml` is pre-configured:
 
-1. **Git Deploy**: Push this folder to GitHub/GitLab/Bitbucket and import the repository in Netlify (`Publish directory: .`, `Build command: npm test`).
-2. **Netlify Drop**: Drag and drop `/Users/Michael/Desktop/chess` directly onto `app.netlify.com/drop`.
+- **Build command**: `npm run build` (runs the full test suite, then copies `index.html`, `src/`, `styles/` into `dist/`)
+- **Publish directory**: `dist`
+
+Every push to `main` on GitHub triggers a fresh Netlify deploy; a failing test blocks the deploy.
 
 ## Modes & Highlights
 
