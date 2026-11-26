@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en" data-board-theme="walnut" data-app-mode="play">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atelier Chess — Championship, Teacher Academy &amp; Puzzle Rush Suite</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 45 45'%3E%3Crect width='45' height='45' rx='10' fill='%23161920'/%3E%3Cpath d='M22.5 8v5M20 10h5M13 35h19v-3.5c0-4 5-7.5 3-12-2.5-5-9.5-3-12.5 3-3-6-10-8-12.5-3-2 4.5 3 8 3 12V35z' fill='%23d8ad5b' stroke='%23161920' stroke-width='1.5'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">♞</div>
+        <div class="brand-copy">
+          <span class="brand-title">ATELIER CHESS</span>
+          <span class="brand-subtitle hide-md">FIDE · Chess960 · Academy · Puzzle Rush</span>
+        </div>
+      </div>
+
+      <!-- Central Mode Switcher -->
+      <nav id="mode-switcher" class="mode-switcher" aria-label="Game modes">
+        <button type="button" class="mode-tab active" data-mode="play">
+          <span aria-hidden="true">♟</span>
+          <span>Play</span>
+        </button>
+        <button type="button" class="mode-tab" data-mode="learn">
+          <span aria-hidden="true">🎓</span>
+          <span>Learn</span>
+        </button>
+        <button type="button" class="mode-tab" data-mode="puzzle">
+          <span aria-hidden="true">⚡</span>
+          <span>Puzzle Rush</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <div class="theme-picker" role="group" aria-label="Board theme">
+          <button class="theme-swatch active" data-theme="walnut" title="Tournament Walnut">
+            <span class="swatch-half" style="background:#edd6b0"></span>
+            <span class="swatch-half" style="background:#9c6644"></span>
+          </button>
+          <button class="theme-swatch" data-theme="emerald" title="Championship Emerald">
+            <span class="swatch-half" style="background:#eeeed2"></span>
+            <span class="swatch-half" style="background:#5d8751"></span>
+          </button>
+          <button class="theme-swatch" data-theme="slate" title="Midnight Slate">
+            <span class="swatch-half" style="background:#dce3ec"></span>
+            <span class="swatch-half" style="background:#5b7391"></span>
+          </button>
+          <button class="theme-swatch" data-theme="terracotta" title="Travertine &amp; Sienna">
+            <span class="swatch-half" style="background:#efe3d0"></span>
+            <span class="swatch-half" style="background:#b0654b"></span>
+          </button>
+        </div>
+
+        <button id="btn-toggle-teacher" class="btn btn-ghost btn-chip" title="Toggle Live Teacher Coach (Threat Radar &amp; Move Grading)">
+          <span class="chip-dot"></span>
+          <span>Teacher</span>
+        </button>
+
+        <button id="btn-toggle-eval" class="btn btn-ghost btn-chip active" title="Toggle Live Evaluation Bar">
+          <span class="chip-dot"></span>
+          <span class="hide-sm">Eval</span>
+        </button>
+
+        <button id="btn-toggle-sound" class="btn btn-ghost btn-icon-label" title="Toggle Sound (M)">
+          <span id="sound-icon" aria-hidden="true">🔊</span>
+        </button>
+
+        <button id="btn-fen-pgn" class="btn btn-ghost hide-sm" title="Import FEN or Export PGN">
+          FEN / PGN
+        </button>
+
+        <button id="btn-new-game" class="btn btn-primary" title="Start a New Match (N)">
+          + New Match
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Layout -->
+    <main class="workspace">
+      <!-- ==================== LEFT RAIL ==================== -->
+      <aside class="left-rail">
+        <!-- PLAY MODE LEFT -->
+        <div id="left-play" class="rail-stack">
+          <section class="panel opponent-card" aria-label="Current AI Opponent">
+            <div class="opponent-card-header">
+              <div id="opp-crest" class="opponent-crest">II</div>
+              <div class="opponent-meta">
+                <div class="opponent-title-row">
+                  <h2 id="opp-name" class="opponent-name">Rowan</h2>
+                  <span id="opp-badge" class="elo-pill">LVL 2 · 800</span>
+                </div>
+                <div id="opp-tier" class="opponent-tier">Casual — Coffeehouse regular</div>
+              </div>
+            </div>
+            <p id="opp-desc" class="opponent-desc">
+              Values material and contests the center, though forks and pins can catch them off guard.
+            </p>
+            <div class="engine-telemetry">
+              <span id="telemetry-dot" class="telemetry-dot"></span>
+              <span id="telemetry-text" class="telemetry-text">Engine ready</span>
+            </div>
+          </section>
+
+          <section class="panel ladder-panel" aria-label="Difficulty Levels">
+            <div class="panel-header">
+              <h3 class="panel-title">CHALLENGE LADDER</h3>
+              <span id="career-summary" class="panel-meta">0 / 6 Mastered</span>
+            </div>
+            <div id="level-ladder" class="level-ladder" role="list"></div>
+          </section>
+
+          <section class="panel coach-panel" aria-label="Opening &amp; Tactical Coach">
+            <div class="opening-row">
+              <span class="opening-tag" id="opening-eco">START</span>
+              <span class="opening-name" id="opening-name">Standard Starting Position</span>
+            </div>
+
+            <!-- Live Teacher Move Feedback -->
+            <div id="teacher-feedback-box" class="teacher-feedback-box hidden">
+              <div class="tf-header">
+                <span id="tf-badge" class="tf-badge">★ Strong Move</span>
+                <button id="btn-tf-retry" type="button" class="btn-link hidden">Retry Move</button>
+              </div>
+              <p id="tf-comment" class="tf-comment"></p>
+            </div>
+
+            <div id="hint-box" class="hint-box hidden">
+              <div class="hint-header">
+                <span class="hint-badge">COACH HINT</span>
+                <strong id="hint-move" class="hint-move">Nf3</strong>
+              </div>
+              <p id="hint-reason" class="hint-reason">Develops minor piece into active play</p>
+            </div>
+          </section>
+        </div>
+
+        <!-- LEARN (ACADEMY) MODE LEFT -->
+        <div id="left-learn" class="rail-stack hidden">
+          <section class="panel academy-curriculum-panel">
+            <div class="panel-header">
+              <h3 class="panel-title">INTERACTIVE ACADEMY</h3>
+              <span id="academy-progress-label" class="panel-meta">0 / 14 Done</span>
+            </div>
+            <div class="progress-track">
+              <div id="academy-progress-fill" class="progress-fill" style="width: 0%"></div>
+            </div>
+            <div id="academy-lesson-list" class="academy-lesson-list" role="list"></div>
+            <button id="btn-practice-with-teacher" type="button" class="btn btn-secondary btn-full">
+              🎓 Play Guided Practice vs Pip →
+            </button>
+          </section>
+        </div>
+
+        <!-- PUZZLE RUSH MODE LEFT -->
+        <div id="left-puzzle" class="rail-stack hidden">
+          <section class="panel puzzle-dashboard-panel">
+            <div class="panel-header">
+              <h3 class="panel-title">PUZZLE RUSH</h3>
+              <span id="puzzle-best-badge" class="panel-meta">Best: 0</span>
+            </div>
+
+            <div class="segmented-control" id="puzzle-mode-selector">
+              <button type="button" class="seg-btn active" data-puzzlemode="rush">⚡ 3-Min Rush</button>
+              <button type="button" class="seg-btn" data-puzzlemode="zen">🧘 Zen Survival</button>
+            </div>
+
+            <div class="puzzle-score-card">
+              <div class="ps-col">
+                <span class="ps-label">SCORE</span>
+                <strong id="puzzle-score" class="ps-val">0</strong>
+              </div>
+              <div class="ps-col">
+                <span class="ps-label">STRIKES</span>
+                <div id="puzzle-strikes" class="puzzle-strikes" aria-label="Remaining lives">
+                  <span class="life-dot intact">●</span>
+                  <span class="life-dot intact">●</span>
+                  <span class="life-dot intact">●</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-header" style="margin-top:4px">
+              <span class="panel-title">RUN HISTORY</span>
+            </div>
+            <div id="puzzle-trail" class="puzzle-trail">
+              <span class="muted-note">Solve tactical sequences in order—three strikes ends the run!</span>
+            </div>
+          </section>
+        </div>
+      </aside>
+
+      <!-- ==================== CENTER STAGE ==================== -->
+      <section class="board-stage" aria-label="Chessboard Stage">
+        <div class="stage-inner">
+          <!-- Top Player Banner -->
+          <div id="top-player-bar" class="player-bar">
+            <div class="player-ident">
+              <div id="top-avatar" class="player-avatar opp">II</div>
+              <div class="player-details">
+                <div class="player-name-line">
+                  <span id="top-name" class="player-name">Rowan</span>
+                  <span id="top-rating" class="player-rating">(800)</span>
+                </div>
+                <div class="captures-row">
+                  <div id="top-captures" class="captured-tray"></div>
+                  <span id="top-advantage" class="material-pill hidden">+0</span>
+                </div>
+              </div>
+            </div>
+            <div id="top-clock" class="chess-clock untimed" aria-label="Top player clock">∞</div>
+          </div>
+
+          <!-- Board + Eval Bar Row -->
+          <div class="board-row">
+            <div id="eval-bar" class="eval-bar" title="Position Evaluation (White vs Black)">
+              <div id="eval-fill" class="eval-fill" style="height: 50%"></div>
+              <span id="eval-label" class="eval-label">0.0</span>
+            </div>
+
+            <div class="board-shell">
+              <div id="board" class="chess-board" role="grid" aria-label="Chessboard"></div>
+
+              <!-- SVG Arrow, Threat Radar & Academy Target Overlay -->
+              <svg id="board-overlay" class="board-overlay" viewBox="0 0 800 800" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <marker id="arrow-gold" markerWidth="4.5" markerHeight="4.5" refX="2.7" refY="2.25" orient="auto">
+                    <polygon points="0 0, 4.5 2.25, 0 4.5" fill="rgba(235, 184, 78, 0.92)" />
+                  </marker>
+                  <marker id="arrow-plan" markerWidth="4.5" markerHeight="4.5" refX="2.7" refY="2.25" orient="auto">
+                    <polygon points="0 0, 4.5 2.25, 0 4.5" fill="rgba(94, 198, 145, 0.88)" />
+                  </marker>
+                </defs>
+                <g id="overlay-shapes"></g>
+              </svg>
+
+              <!-- Floating Promotion Picker -->
+              <div id="promo-popover" class="promo-popover hidden" role="dialog" aria-label="Choose promotion piece"></div>
+            </div>
+          </div>
+
+          <!-- Bottom Player Banner -->
+          <div id="bottom-player-bar" class="player-bar">
+            <div class="player-ident">
+              <div id="bottom-avatar" class="player-avatar human">YOU</div>
+              <div class="player-details">
+                <div class="player-name-line">
+                  <span id="bottom-name" class="player-name">You</span>
+                  <span id="bottom-rating" class="player-rating">(White)</span>
+                </div>
+                <div class="captures-row">
+                  <div id="bottom-captures" class="captured-tray"></div>
+                  <span id="bottom-advantage" class="material-pill hidden">+0</span>
+                </div>
+              </div>
+            </div>
+            <div id="bottom-clock" class="chess-clock untimed" aria-label="Bottom player clock">∞</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== RIGHT RAIL ==================== -->
+      <aside class="right-rail">
+        <!-- PLAY MODE RIGHT -->
+        <section id="right-play" class="panel moves-panel">
+          <div id="status-banner" class="status-banner">
+            <span id="status-indicator" class="status-indicator white"></span>
+            <span id="status-text" class="status-text">White to move · Your turn</span>
+          </div>
+
+          <div id="history-notice" class="history-notice hidden">
+            <span>Inspecting earlier move</span>
+            <button id="btn-jump-latest" class="btn-link">Return to live</button>
+          </div>
+
+          <div class="move-list-header">
+            <span>#</span>
+            <span>White</span>
+            <span>Black</span>
+          </div>
+
+          <div id="move-list" class="move-list" role="log" aria-label="Move history">
+            <div class="empty-moves">
+              Make a move on the board (click or drag), or toggle <strong>Teacher</strong> in the top bar for live threat alerts &amp; move coaching.
+            </div>
+          </div>
+
+          <!-- Interactive Eval Graph & Live Accuracy -->
+          <div class="eval-graph-card">
+            <div class="eg-header">
+              <span class="eg-title">EVALUATION TIMELINE</span>
+              <span id="live-accuracy-pill" class="eg-acc">Acc: —</span>
+            </div>
+            <div id="live-eval-graph" class="eval-graph-host" title="Click anywhere on graph to jump to move"></div>
+          </div>
+
+          <div class="scrubber-bar" role="group" aria-label="History navigation">
+            <button id="btn-first" class="btn btn-control" title="First Position (Up Arrow)" aria-label="First position">⏮</button>
+            <button id="btn-prev" class="btn btn-control" title="Previous Move (Left Arrow)" aria-label="Previous move">◀</button>
+            <button id="btn-next" class="btn btn-control" title="Next Move (Right Arrow)" aria-label="Next move">▶</button>
+            <button id="btn-last" class="btn btn-control" title="Latest Position (Down Arrow)" aria-label="Latest position">⏭</button>
+          </div>
+
+          <div class="action-grid">
+            <button id="btn-hint" class="btn btn-secondary" title="Suggest Best Move (H)">
+              <span aria-hidden="true">💡</span>
+              <span>Hint</span>
+              <kbd>H</kbd>
+            </button>
+            <button id="btn-undo" class="btn btn-secondary" title="Takeback Turn (Z)">
+              <span aria-hidden="true">↩</span>
+              <span>Takeback</span>
+              <kbd>Z</kbd>
+            </button>
+            <button id="btn-flip" class="btn btn-secondary" title="Flip Board Orientation (F)">
+              <span aria-hidden="true">⇅</span>
+              <span>Flip</span>
+              <kbd>F</kbd>
+            </button>
+            <button id="btn-resign" class="btn btn-secondary btn-danger-subtle" title="Resign Current Match">
+              <span aria-hidden="true">🏳</span>
+              <span id="resign-label">Resign</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- LEARN MODE RIGHT -->
+        <section id="right-learn" class="panel lesson-guide-panel hidden">
+          <div class="lesson-top-meta">
+            <span id="lesson-chapter-pill" class="opening-tag">1. How Pieces Move</span>
+            <span id="lesson-step-pill" class="panel-meta">Step 1 of 2</span>
+          </div>
+
+          <div class="lesson-heading-row">
+            <span id="lesson-icon" class="lesson-big-icon">♖</span>
+            <h2 id="lesson-title" class="lesson-title">The Rook — Files &amp; Ranks</h2>
+          </div>
+
+          <div class="teacher-speech-card">
+            <div class="ts-label">🎓 CHESS TEACHER</div>
+            <p id="lesson-instruction" class="lesson-instruction"></p>
+            <div class="lesson-goal-box">
+              <span class="goal-label">YOUR TASK</span>
+              <p id="lesson-goal" class="lesson-goal"></p>
+            </div>
+          </div>
+
+          <div id="lesson-feedback" class="lesson-feedback hidden"></div>
+
+          <div class="lesson-controls-stack">
+            <div class="action-grid">
+              <button id="btn-lesson-show" type="button" class="btn btn-secondary">
+                <span aria-hidden="true">👁</span>
+                <span>Show Me</span>
+              </button>
+              <button id="btn-lesson-reset" type="button" class="btn btn-secondary">
+                <span aria-hidden="true">↺</span>
+                <span>Reset Step</span>
+              </button>
+            </div>
+            <div class="lesson-nav-row">
+              <button id="btn-lesson-prev" type="button" class="btn btn-ghost">← Prev</button>
+              <button id="btn-lesson-next" type="button" class="btn btn-primary">Next Lesson →</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- PUZZLE RUSH MODE RIGHT -->
+        <section id="right-puzzle" class="panel puzzle-guide-panel hidden">
+          <div id="puzzle-status-banner" class="status-banner">
+            <span id="puzzle-indicator" class="status-indicator white"></span>
+            <span id="puzzle-status-text" class="status-text">White to move · Find the winning tactic!</span>
+          </div>
+
+          <div class="puzzle-meta-card">
+            <div class="pm-row">
+              <span class="pm-label">PUZZLE RATING</span>
+              <strong id="puzzle-rating" class="pm-val mono">550 ELO</strong>
+            </div>
+            <div class="pm-row">
+              <span class="pm-label">MOTIF</span>
+              <strong id="puzzle-theme" class="pm-val">Tactical Combination</strong>
+            </div>
+            <p id="puzzle-prompt" class="puzzle-prompt">
+              Calculate forcing checks, captures, and threats before making your move!
+            </p>
+          </div>
+
+          <div id="puzzle-feedback" class="lesson-feedback hidden"></div>
+
+          <div class="lesson-controls-stack">
+            <button id="btn-puzzle-hint" type="button" class="btn btn-secondary btn-full">
+              💡 Highlight Piece to Move
+            </button>
+            <button id="btn-puzzle-restart" type="button" class="btn btn-primary btn-full">
+              ⚡ Start Fresh Rush
+            </button>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Drag Ghost Element -->
+  <div id="drag-ghost" class="drag-ghost hidden" aria-hidden="true"></div>
+
+  <!-- New Match Modal -->
+  <div id="new-game-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="new-game-title">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="new-game-title" class="modal-title">Configure Single-Player Match</h2>
+          <p class="modal-subtitle">Choose an AI opponent tier, variant, side, and time control</p>
+        </div>
+        <button id="btn-close-new-game" class="btn-close" aria-label="Close">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-section">
+          <label class="section-label">1. Select Opponent Level</label>
+          <div id="modal-level-grid" class="modal-level-grid"></div>
+        </div>
+
+        <div class="form-row-two">
+          <div class="form-section">
+            <label class="section-label">2. Chess Variant</label>
+            <div class="segmented-control" id="variant-selector">
+              <button type="button" class="seg-btn active" data-variant="standard">♔ Standard FIDE</button>
+              <button type="button" class="seg-btn" data-variant="chess960">🎲 Chess960 (Fischer)</button>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <label class="section-label">3. Play As</label>
+            <div class="segmented-control" id="color-selector">
+              <button type="button" class="seg-btn active" data-color="white">♔ White</button>
+              <button type="button" class="seg-btn" data-color="random">🎲 Random</button>
+              <button type="button" class="seg-btn" data-color="black">♚ Black</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-row-two">
+          <div class="form-section">
+            <label class="section-label">4. Time Control</label>
+            <div class="segmented-control" id="time-selector">
+              <button type="button" class="seg-btn active" data-time="none">∞ Relaxed</button>
+              <button type="button" class="seg-btn" data-time="180+2">3+2</button>
+              <button type="button" class="seg-btn" data-time="300+0">5+0</button>
+              <button type="button" class="seg-btn" data-time="600+5">10+5</button>
+              <button type="button" class="seg-btn" data-time="900+10">15+10</button>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <label class="section-label">5. Live Teacher Mode</label>
+            <label class="checkbox-card">
+              <input id="modal-teacher-checkbox" type="checkbox" />
+              <span>Enable <strong>Teacher Coach</strong> (threat alerts &amp; move feedback)</span>
+            </label>
+          </div>
+        </div>
+
+        <details class="advanced-setup">
+          <summary>Custom Starting Position / Endgame Drills (Optional)</summary>
+          <div class="advanced-setup-body">
+            <div class="preset-chips">
+              <button type="button" class="preset-chip" data-fen="">Standard Board</button>
+              <button type="button" class="preset-chip" data-fen="r4r1k/6pp/7N/8/8/1Q6/6PP/6K1 w - - 0 1">Smothered Mate Drill</button>
+              <button type="button" class="preset-chip" data-fen="4k3/8/4K3/4P3/8/8/8/8 w - - 0 1">King &amp; Pawn Endgame</button>
+              <button type="button" class="preset-chip" data-fen="1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1">Lucena Rook Position</button>
+            </div>
+            <input id="custom-fen-input" type="text" class="text-input mono" placeholder="Leave blank for selected variant, or paste custom FEN..." />
+            <p id="custom-fen-error" class="input-error hidden"></p>
+          </div>
+        </details>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btn-cancel-new-game" class="btn btn-ghost">Cancel</button>
+        <button id="btn-start-match" class="btn btn-primary btn-lg">Start Match</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Summary Modal -->
+  <div id="gameover-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+    <div class="modal-card modal-md">
+      <div class="gameover-hero">
+        <div id="gameover-icon" class="gameover-crest">♔</div>
+        <h2 id="gameover-title" class="gameover-title">Checkmate — You Win!</h2>
+        <p id="gameover-subtitle" class="gameover-subtitle">Defeated Clara (Level 3 · 1200 Elo)</p>
+      </div>
+
+      <div class="gameover-stats gameover-stats-four">
+        <div class="stat-box">
+          <span class="stat-label">Moves</span>
+          <strong id="go-moves" class="stat-value">28</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Your Accuracy</span>
+          <strong id="go-accuracy" class="stat-value">94.2%</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Opponent</span>
+          <strong id="go-opponent" class="stat-value">Lvl 3</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Record</span>
+          <strong id="go-record" class="stat-value">1W–0D–0L</strong>
+        </div>
+      </div>
+
+      <div class="gameover-graph-section">
+        <div class="eg-header">
+          <span class="eg-title">POST-GAME EVALUATION GRAPH</span>
+          <span id="go-breakdown" class="eg-acc"></span>
+        </div>
+        <div id="gameover-eval-graph" class="eval-graph-host"></div>
+      </div>
+
+      <div class="modal-footer gameover-actions">
+        <button id="btn-go-inspect" class="btn btn-ghost">Inspect Board</button>
+        <button id="btn-go-copy-pgn" class="btn btn-secondary">Copy PGN</button>
+        <button id="btn-go-rematch" class="btn btn-secondary">Rematch</button>
+        <button id="btn-go-next-level" class="btn btn-primary">Next Level →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FEN / PGN Import & Export Modal -->
+  <div id="fen-pgn-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="fen-pgn-title">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <div>
+          <h2 id="fen-pgn-title" class="modal-title">Board FEN &amp; Match PGN</h2>
+          <p class="modal-subtitle">Copy notation or load any valid Standard / Chess960 FEN</p>
+        </div>
+        <button id="btn-close-fen-pgn" class="btn-close" aria-label="Close">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-section">
+          <label class="section-label" for="export-fen-input">Current FEN</label>
+          <div class="input-action-row">
+            <input id="export-fen-input" type="text" class="text-input mono" readonly />
+            <button id="btn-copy-fen" class="btn btn-secondary">Copy FEN</button>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <label class="section-label" for="import-fen-input">Load Position from FEN</label>
+          <div class="input-action-row">
+            <input id="import-fen-input" type="text" class="text-input mono" placeholder="Paste FEN string here..." />
+            <button id="btn-load-fen" class="btn btn-primary">Load</button>
+          </div>
+          <p id="import-fen-error" class="input-error hidden"></p>
+        </div>
+
+        <div class="form-section">
+          <div class="label-row">
+            <label class="section-label" for="export-pgn-textarea">Match PGN</label>
+            <div class="mini-actions">
+              <button id="btn-copy-pgn" class="btn btn-ghost btn-xs">Copy PGN</button>
+              <button id="btn-download-pgn" class="btn btn-ghost btn-xs">Download .pgn</button>
+            </div>
+          </div>
+          <textarea id="export-pgn-textarea" class="textarea-input mono" rows="6" readonly></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
