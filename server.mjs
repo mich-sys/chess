@@ -2,10 +2,13 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createMemoryStore, handleMpRequest } from './src/server/mpCore.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT) || 3456;
 const HOST = process.env.HOST || '127.0.0.1';
+
+const mpStore = createMemoryStore();
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -18,10 +21,56 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
 };
 
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    req.on('data', (chunk) => {
+      raw += chunk;
+      if (raw.length > 65536) {
+        reject(new Error('Payload too large'));
+      }
+    });
+    req.on('end', () => {
+      try {
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch (err) {
+        reject(err);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const reqUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
     let pathname = decodeURIComponent(reqUrl.pathname);
+
+    // Online Multiplayer API endpoint (mirrors netlify/functions/mp.mjs)
+    if (pathname === '/api/mp') {
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204, {
+          'Access-Control-Allow-Methods': 'POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type',
+        });
+        res.end();
+        return;
+      }
+      if (req.method !== 'POST') {
+        res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ ok: false, error: 'Method Not Allowed' }));
+        return;
+      }
+      const body = await readJsonBody(req);
+      const result = await handleMpRequest(mpStore, body);
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+      });
+      res.end(JSON.stringify(result));
+      return;
+    }
+
     if (pathname === '/') pathname = '/index.html';
 
     const safePath = path.normalize(pathname).replace(/^(\.\.[/\\])+/, '');

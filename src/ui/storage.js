@@ -12,6 +12,7 @@ function createDefaultState() {
     lastColorPref: 'white',
     lastTimeControl: 'none',
     lastVariant: 'standard',
+    playerName: '',
     completedLessons: [],
     puzzleBestRush: 0,
     puzzleBestZen: 0,

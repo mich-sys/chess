@@ -1,4 +1,6 @@
-// Main Application Controller for Atelier Chess (Play, Chess960, Teacher Academy, & Puzzle Rush)
+// Main Application Controller for Atelier Chess
+// Modes: Solo (vs 6 AI Levels + Chess960 + Teacher Coach), Multiplayer (Online Live + Local Pass & Play),
+// Learn (14-Lesson Interactive Academy), and Puzzle Rush (3-Min Rush & Zen Survival).
 
 import {
   EMPTY, QUEEN, ROOK, BISHOP, KNIGHT,
@@ -11,6 +13,7 @@ import { detectOpening } from './ai/openings.js';
 import { ACADEMY_LESSONS } from './modes/academy.js';
 import { findThreatenedPlayerPieces, classifyPlayerMove } from './modes/teacher.js';
 import { PUZZLE_BANK } from './modes/puzzles.js';
+import { callMpApi, escapeHtml, buildRoomInviteUrl } from './modes/multiplayerClient.js';
 import { getPieceSvg, PIECE_NAMES } from './ui/pieces.js';
 import { ChessAudio } from './ui/audio.js';
 import { computeMatchAccuracy, renderEvalGraphSvg } from './ui/accuracy.js';
@@ -25,10 +28,10 @@ const appState = loadAppState();
 const audio = new ChessAudio();
 audio.setMuted(appState.muted);
 
-// Top-Level Mode: 'play' | 'learn' | 'puzzle'
+// Top-Level Mode: 'play' | 'multiplayer' | 'learn' | 'puzzle'
 let activeMode = 'play';
 
-// Shared Board Instance
+// Shared Chessboard State
 const game = new ChessGame(START_FEN);
 let humanColor = WHITE;
 let currentLevel = getLevelById(appState.lastLevelId || 2);
@@ -36,23 +39,49 @@ let currentVariant = appState.lastVariant || 'standard';
 let current960Id = null;
 let boardFlipped = false;
 
-// Time Control State (Play Mode)
+// Solo Time Control State
 let timeConfig = { enabled: false, baseMs: 0, incMs: 0, key: 'none' };
 let whiteTimeMs = 0;
 let blackTimeMs = 0;
 let lastClockTick = 0;
 let clockInterval = null;
 
-// Match & Analysis State (Play Mode)
+// Solo Match & Analysis State
 let matchOver = false;
 let matchEndInfo = null;
 let aiThinking = false;
 let activeSearchId = 0;
 let activeEvalId = 0;
 let activeHintId = 0;
-let evalByPly = [15]; // whiteScoreCp indexed by ply (0 = startpos)
-let lastTeacherFeedback = null;
+let evalByPly = [15];
 let pendingCoachGradePly = -1;
+
+// Multiplayer State ('online' | 'local')
+let mpSubMode = 'online';
+let mpLobbyVariant = 'standard';
+let mpLobbyTimeKey = '300+0';
+let onlineRoom = null;
+let currentOnlineGameNum = 1;
+let onlineWhiteMs = 0;
+let onlineBlackMs = 0;
+let onlineLastSyncPerf = 0;
+let onlinePollTimer = null;
+let onlineClockTimer = null;
+let quickMatchTimer = null;
+let seenReactionIds = new Set();
+let lastRenderedChatSig = '';
+
+// Local Pass-and-Play State
+let localVariant = 'standard';
+let localTimeKey = 'none';
+let localTimeConfig = { enabled: false, baseMs: 0, incMs: 0, key: 'none' };
+let localWhiteMs = 0;
+let localBlackMs = 0;
+let localClockTimer = null;
+let localLastTick = 0;
+let localMatchOver = false;
+let localEndInfo = null;
+let localAutoFlipTimer = null;
 
 // Academy State ('learn' mode)
 let lessonIndex = 0;
@@ -62,14 +91,14 @@ let lessonBusy = false;
 let lessonTimers = [];
 
 // Puzzle Rush State ('puzzle' mode)
-let puzzleSubMode = 'rush'; // 'rush' | 'zen'
+let puzzleSubMode = 'rush';
 let puzzleQueue = [];
 let puzzleCursor = 0;
 let currentPuzzle = null;
-let puzzleSolIdx = 0; // current index inside currentPuzzle.solution
+let puzzleSolIdx = 0;
 let puzzleScore = 0;
 let puzzleStrikes = 0;
-let puzzleTrail = []; // { rating, solved }
+let puzzleTrail = [];
 let puzzleOver = false;
 let puzzleBusy = false;
 let puzzleHintSq = -1;
@@ -87,7 +116,7 @@ let userRings = new Set();
 let dragState = null;
 let rightDragStartSq = -1;
 
-// New Match Modal Draft State
+// Modal Draft State
 let draftLevelId = currentLevel.id;
 let draftVariant = currentVariant;
 let draftColorPref = appState.lastColorPref || 'white';
@@ -96,15 +125,18 @@ let draftTimeKey = appState.lastTimeControl || 'none';
 const dom = {
   modeSwitcher: document.getElementById('mode-switcher'),
   leftPlay: document.getElementById('left-play'),
+  leftMultiplayer: document.getElementById('left-multiplayer'),
   leftLearn: document.getElementById('left-learn'),
   leftPuzzle: document.getElementById('left-puzzle'),
   rightPlay: document.getElementById('right-play'),
+  rightMultiplayer: document.getElementById('right-multiplayer'),
   rightLearn: document.getElementById('right-learn'),
   rightPuzzle: document.getElementById('right-puzzle'),
 
   board: document.getElementById('board'),
   overlayShapes: document.getElementById('overlay-shapes'),
   promoPopover: document.getElementById('promo-popover'),
+  reactionFloats: document.getElementById('reaction-floats'),
   dragGhost: document.getElementById('drag-ghost'),
 
   evalBar: document.getElementById('eval-bar'),
@@ -172,6 +204,66 @@ const dom = {
   btnFlip: document.getElementById('btn-flip'),
   btnResign: document.getElementById('btn-resign'),
   resignLabel: document.getElementById('resign-label'),
+
+  // Multiplayer DOM
+  mpSubmodeSwitcher: document.getElementById('mp-submode-switcher'),
+  mpOnlineLobby: document.getElementById('mp-online-lobby'),
+  mpPlayerName: document.getElementById('mp-player-name'),
+  mpLobbyVariant: document.getElementById('mp-lobby-variant'),
+  mpLobbyTime: document.getElementById('mp-lobby-time'),
+  btnMpQuickmatch: document.getElementById('btn-mp-quickmatch'),
+  mpQueueStatus: document.getElementById('mp-queue-status'),
+  mpQueueText: document.getElementById('mp-queue-text'),
+  btnMpCancelQueue: document.getElementById('btn-mp-cancel-queue'),
+  btnMpCreate: document.getElementById('btn-mp-create'),
+  mpJoinCodeInput: document.getElementById('mp-join-code-input'),
+  btnMpJoin: document.getElementById('btn-mp-join'),
+
+  mpOnlineRoom: document.getElementById('mp-online-room'),
+  mpRoomCodePill: document.getElementById('mp-room-code-pill'),
+  mpRoleBadge: document.getElementById('mp-role-badge'),
+  mpSpecBadge: document.getElementById('mp-spec-badge'),
+  btnMpCopyLink: document.getElementById('btn-mp-copy-link'),
+  btnMpLeave: document.getElementById('btn-mp-leave'),
+  mpWaitingCard: document.getElementById('mp-waiting-card'),
+  mpBigCode: document.getElementById('mp-big-code'),
+  mpEmojiBar: document.getElementById('mp-emoji-bar'),
+  mpChatFeed: document.getElementById('mp-chat-feed'),
+  mpChatForm: document.getElementById('mp-chat-form'),
+  mpChatInput: document.getElementById('mp-chat-input'),
+
+  mpLocalPanel: document.getElementById('mp-local-panel'),
+  localWhiteName: document.getElementById('local-white-name'),
+  localBlackName: document.getElementById('local-black-name'),
+  localVariantSelector: document.getElementById('local-variant-selector'),
+  localTimeSelector: document.getElementById('local-time-selector'),
+  localAutoflipCheckbox: document.getElementById('local-autoflip-checkbox'),
+  btnLocalStart: document.getElementById('btn-local-start'),
+  btnLocalSwap: document.getElementById('btn-local-swap'),
+
+  mpStatusIndicator: document.getElementById('mp-status-indicator'),
+  mpStatusText: document.getElementById('mp-status-text'),
+  mpOfferBanner: document.getElementById('mp-offer-banner'),
+  mpOfferText: document.getElementById('mp-offer-text'),
+  mpOfferActions: document.getElementById('mp-offer-actions'),
+  btnMpOfferAccept: document.getElementById('btn-mp-offer-accept'),
+  btnMpOfferDecline: document.getElementById('btn-mp-offer-decline'),
+  mpHistoryNotice: document.getElementById('mp-history-notice'),
+  btnMpJumpLatest: document.getElementById('btn-mp-jump-latest'),
+  mpMoveList: document.getElementById('mp-move-list'),
+  btnMpFirst: document.getElementById('btn-mp-first'),
+  btnMpPrev: document.getElementById('btn-mp-prev'),
+  btnMpNext: document.getElementById('btn-mp-next'),
+  btnMpLast: document.getElementById('btn-mp-last'),
+  btnMpDraw: document.getElementById('btn-mp-draw'),
+  mpDrawLabel: document.getElementById('mp-draw-label'),
+  btnMpSecondary: document.getElementById('btn-mp-secondary'),
+  mpSecIcon: document.getElementById('mp-sec-icon'),
+  mpSecLabel: document.getElementById('mp-sec-label'),
+  btnMpFlip: document.getElementById('btn-mp-flip'),
+  btnMpResign: document.getElementById('btn-mp-resign'),
+  mpResignIcon: document.getElementById('mp-resign-icon'),
+  mpResignLabel: document.getElementById('mp-resign-label'),
 
   // Academy DOM
   academyProgressLabel: document.getElementById('academy-progress-label'),
@@ -285,10 +377,16 @@ function clientPointToSq(clientX, clientY) {
 
 // ==================== BACKGROUND AI WORKER ====================
 const aiWorker = new Worker(new URL('./ai/worker.js', import.meta.url), { type: 'module' });
+const evalRequestPlyMap = new Map();
 
 aiWorker.onmessage = (event) => {
   const msg = event.data;
   if (!msg || activeMode !== 'play') return;
+
+  if (msg.type === 'evalResult') {
+    msg.plyIndex = evalRequestPlyMap.get(msg.id);
+    evalRequestPlyMap.delete(msg.id);
+  }
 
   if (msg.type === 'progress' && msg.id === activeSearchId) {
     setTelemetry(true, `Thinking d=${msg.depth} · ${formatNodes(msg.nodes)} nodes`);
@@ -330,7 +428,6 @@ aiWorker.onmessage = (event) => {
 function postEvalRequestForPly(plyIdx) {
   const reqId = ++activeEvalId;
   const uciMoves = game.history.slice(0, plyIdx).map((m) => m.uci);
-  // Attach plyIndex by wrapping or tracking map
   evalRequestPlyMap.set(reqId, plyIdx);
   aiWorker.postMessage({
     type: 'evaluate',
@@ -339,17 +436,6 @@ function postEvalRequestForPly(plyIdx) {
     uciMoves,
   });
 }
-const evalRequestPlyMap = new Map();
-
-// Intercept worker message to attach plyIndex before handling
-const origOnMessage = aiWorker.onmessage;
-aiWorker.onmessage = (event) => {
-  if (event.data && event.data.type === 'evalResult') {
-    event.data.plyIndex = evalRequestPlyMap.get(event.data.id);
-    evalRequestPlyMap.delete(event.data.id);
-  }
-  origOnMessage(event);
-};
 
 function formatNodes(n) {
   if (n >= 1000000) return `${(n / 1000000).toFixed(2)}M`;
@@ -392,10 +478,9 @@ function applyPreferences() {
 }
 
 // ==================== TOP-LEVEL MODE SWITCHING ====================
-function switchMode(nextMode) {
-  if (!['play', 'learn', 'puzzle'].includes(nextMode)) return;
+function switchMode(nextMode, options = {}) {
+  if (!['play', 'multiplayer', 'learn', 'puzzle'].includes(nextMode)) return;
 
-  // Cancel running timers / searches from previous mode
   activeSearchId++;
   activeEvalId++;
   activeHintId++;
@@ -403,12 +488,18 @@ function switchMode(nextMode) {
   stopClockLoop();
   stopPuzzleTimer();
   clearLessonTimers();
+  stopLocalMpTimers();
+  if (nextMode !== 'multiplayer') {
+    stopOnlineRoomTimers(true);
+    clearRoomQueryParam();
+  }
   closePromotionPicker();
   selectedSq = -1;
   legalMovesFromSelected = [];
   userArrows = [];
   userRings.clear();
   activeHint = null;
+  dom.gameoverModal.classList.add('hidden');
 
   activeMode = nextMode;
   document.documentElement.setAttribute('data-app-mode', activeMode);
@@ -419,6 +510,9 @@ function switchMode(nextMode) {
 
   dom.leftPlay.classList.toggle('hidden', activeMode !== 'play');
   dom.rightPlay.classList.toggle('hidden', activeMode !== 'play');
+
+  dom.leftMultiplayer.classList.toggle('hidden', activeMode !== 'multiplayer');
+  dom.rightMultiplayer.classList.toggle('hidden', activeMode !== 'multiplayer');
 
   dom.leftLearn.classList.toggle('hidden', activeMode !== 'learn');
   dom.rightLearn.classList.toggle('hidden', activeMode !== 'learn');
@@ -435,6 +529,8 @@ function switchMode(nextMode) {
       colorPref: appState.lastColorPref,
       timeKey: appState.lastTimeControl,
     });
+  } else if (activeMode === 'multiplayer') {
+    initMultiplayerMode(options.joinRoomCode || null);
   } else if (activeMode === 'learn') {
     startAcademyLesson(lessonIndex, 0);
   } else if (activeMode === 'puzzle') {
@@ -442,7 +538,7 @@ function switchMode(nextMode) {
   }
 }
 
-// ==================== 1. PLAY MODE (STANDARD + CHESS960 + LIVE TEACHER) ====================
+// ==================== 1. SOLO PLAY MODE ====================
 function parseTimeControl(key) {
   if (!key || key === 'none') {
     return { enabled: false, baseMs: 0, incMs: 0, key: 'none' };
@@ -569,7 +665,6 @@ export function startNewMatch({
   selectedSq = -1;
   legalMovesFromSelected = [];
   activeHint = null;
-  lastTeacherFeedback = null;
   pendingCoachGradePly = -1;
   userArrows = [];
   userRings.clear();
@@ -582,7 +677,6 @@ export function startNewMatch({
   let fenToLoad = (customFen || '').trim();
   if (!fenToLoad) {
     if (currentVariant === 'chess960') {
-      // Pick a true non-standard 960 setup so Fischer Random always feels distinct
       let generated = generateChess960Fen();
       if (generated.id === 518) generated = generateChess960Fen(421);
       current960Id = generated.id;
@@ -728,7 +822,6 @@ function emitLiveTeacherFeedback(plyAfterHumanMove) {
   const prevWhiteCp = evalByPly[plyAfterHumanMove - 1] ?? 0;
   const nextWhiteCp = evalByPly[plyAfterHumanMove] ?? prevWhiteCp;
 
-  // Build snapshot right after human move to inspect hanging pieces accurately
   const snap = new ChessGame(moveVerbose.fenAfter);
   const feedback = classifyPlayerMove({
     prevWhiteCp,
@@ -739,7 +832,6 @@ function emitLiveTeacherFeedback(plyAfterHumanMove) {
     gameAfter: snap,
   });
 
-  lastTeacherFeedback = feedback;
   dom.tfBadge.textContent = `${feedback.badge} (${moveVerbose.san})`;
   dom.tfBadge.style.color = feedback.color;
   dom.tfComment.textContent = feedback.comment;
@@ -885,7 +977,642 @@ function showGameOverModal() {
   dom.gameoverModal.classList.remove('hidden');
 }
 
-// ==================== 2. LEARN MODE (INTERACTIVE CHESS ACADEMY) ====================
+// ==================== 2. MULTIPLAYER MODE (ONLINE LIVE + LOCAL PASS & PLAY) ====================
+function getDisplayName() {
+  const val = (dom.mpPlayerName.value || '').trim();
+  if (val) {
+    appState.playerName = val;
+    saveAppState(appState);
+    return val;
+  }
+  return appState.playerName || 'Challenger';
+}
+
+function setRoomQueryParam(code) {
+  const url = new URL(window.location.href);
+  url.searchParams.set('room', code);
+  window.history.replaceState(null, '', url.toString());
+}
+
+function clearRoomQueryParam() {
+  const url = new URL(window.location.href);
+  if (url.searchParams.has('room')) {
+    url.searchParams.delete('room');
+    window.history.replaceState(null, '', url.pathname + url.search);
+  }
+}
+
+function stopOnlineRoomTimers(cancelQueueToo = false) {
+  if (onlinePollTimer) {
+    clearInterval(onlinePollTimer);
+    onlinePollTimer = null;
+  }
+  if (onlineClockTimer) {
+    clearInterval(onlineClockTimer);
+    onlineClockTimer = null;
+  }
+  if (cancelQueueToo && quickMatchTimer) {
+    clearInterval(quickMatchTimer);
+    quickMatchTimer = null;
+    dom.mpQueueStatus.classList.add('hidden');
+    dom.btnMpQuickmatch.disabled = false;
+    callMpApi({ action: 'cancelQuickmatch', playerName: getDisplayName() }).catch(() => {});
+  }
+}
+
+function stopLocalMpTimers() {
+  if (localClockTimer) {
+    clearInterval(localClockTimer);
+    localClockTimer = null;
+  }
+  if (localAutoFlipTimer) {
+    clearTimeout(localAutoFlipTimer);
+    localAutoFlipTimer = null;
+  }
+}
+
+function initMultiplayerMode(joinRoomCode = null) {
+  if (!dom.mpPlayerName.value) {
+    dom.mpPlayerName.value = appState.playerName || `Player${Math.floor(100 + Math.random() * 900)}`;
+  }
+
+  if (joinRoomCode) {
+    switchMpSubMode('online');
+    joinOnlineRoomByCode(joinRoomCode);
+    return;
+  }
+
+  switchMpSubMode(mpSubMode);
+}
+
+function switchMpSubMode(nextSub) {
+  mpSubMode = nextSub === 'local' ? 'local' : 'online';
+  syncSegmentedControl(dom.mpSubmodeSwitcher, 'mpsub', mpSubMode);
+
+  if (mpSubMode === 'local') {
+    stopOnlineRoomTimers(true);
+    onlineRoom = null;
+    clearRoomQueryParam();
+    dom.mpOnlineLobby.classList.add('hidden');
+    dom.mpOnlineRoom.classList.add('hidden');
+    dom.mpLocalPanel.classList.remove('hidden');
+    startLocalPassAndPlay();
+  } else {
+    stopLocalMpTimers();
+    dom.mpLocalPanel.classList.add('hidden');
+    if (onlineRoom) {
+      dom.mpOnlineLobby.classList.add('hidden');
+      dom.mpOnlineRoom.classList.remove('hidden');
+      renderAll();
+    } else {
+      dom.mpOnlineLobby.classList.remove('hidden');
+      dom.mpOnlineRoom.classList.add('hidden');
+      game.loadFen(START_FEN);
+      boardFlipped = false;
+      renderAll();
+    }
+  }
+}
+
+async function createOnlineRoom() {
+  try {
+    dom.btnMpCreate.disabled = true;
+    const res = await callMpApi({
+      action: 'create',
+      playerName: getDisplayName(),
+      variant: mpLobbyVariant,
+      timeKey: mpLobbyTimeKey,
+      colorPref: 'random',
+    });
+    dom.btnMpCreate.disabled = false;
+    if (!res.ok) {
+      showToast(res.error || 'Could not create room');
+      return;
+    }
+    enterOnlineRoom(res.room, true);
+  } catch (err) {
+    dom.btnMpCreate.disabled = false;
+    showToast(`Connection error: ${err.message}`);
+  }
+}
+
+async function joinOnlineRoomByCode(rawCode) {
+  const code = String(rawCode || '').trim().toUpperCase();
+  if (code.length < 4) {
+    showToast('Enter a valid 6-character room code');
+    return;
+  }
+  try {
+    dom.btnMpJoin.disabled = true;
+    const res = await callMpApi({
+      action: 'join',
+      code,
+      playerName: getDisplayName(),
+    });
+    dom.btnMpJoin.disabled = false;
+    if (!res.ok) {
+      showToast(res.error || 'Room not found');
+      clearRoomQueryParam();
+      return;
+    }
+    enterOnlineRoom(res.room, true);
+  } catch (err) {
+    dom.btnMpJoin.disabled = false;
+    showToast(`Connection error: ${err.message}`);
+  }
+}
+
+async function startQuickMatchSearch() {
+  stopOnlineRoomTimers(false);
+  dom.btnMpQuickmatch.disabled = true;
+  dom.mpQueueStatus.classList.remove('hidden');
+  dom.mpQueueText.textContent = 'Searching for opponent...';
+
+  const tickQueue = async () => {
+    try {
+      const res = await callMpApi({
+        action: 'quickmatch',
+        playerName: getDisplayName(),
+        variant: mpLobbyVariant,
+        timeKey: mpLobbyTimeKey,
+      });
+      if (activeMode !== 'multiplayer' || mpSubMode !== 'online') return;
+      if (res.ok && res.status === 'matched' && res.room) {
+        clearInterval(quickMatchTimer);
+        quickMatchTimer = null;
+        dom.mpQueueStatus.classList.add('hidden');
+        dom.btnMpQuickmatch.disabled = false;
+        enterOnlineRoom(res.room, true);
+      } else if (res.ok) {
+        dom.mpQueueText.textContent = `Searching queue (${res.queueSize || 1} online)...`;
+      }
+    } catch {
+      // Keep retrying smoothly across brief network blips
+    }
+  };
+
+  await tickQueue();
+  if (!onlineRoom && activeMode === 'multiplayer' && mpSubMode === 'online') {
+    quickMatchTimer = setInterval(tickQueue, 1100);
+  }
+}
+
+function enterOnlineRoom(room, isInitialJoin = false) {
+  stopOnlineRoomTimers(true);
+  onlineRoom = room;
+  currentOnlineGameNum = room.gameNumber || 1;
+  setRoomQueryParam(room.code);
+
+  // Seed seen reactions on initial join so past reactions don't burst at once
+  if (isInitialJoin) {
+    seenReactionIds = new Set((room.reactions || []).map((r) => r.id));
+    lastRenderedChatSig = '';
+  }
+
+  game.loadFen(room.initialFen || START_FEN);
+  for (const uci of room.uciMoves || []) {
+    game.playMove(uci);
+  }
+
+  boardFlipped = room.role === 'black';
+  onlineWhiteMs = room.clocks.whiteMs;
+  onlineBlackMs = room.clocks.blackMs;
+  onlineLastSyncPerf = performance.now();
+
+  dom.mpOnlineLobby.classList.add('hidden');
+  dom.mpOnlineRoom.classList.remove('hidden');
+
+  audio.playStart();
+  renderAll();
+  renderOnlineChatAndReactions(room);
+
+  // Start real-time room polling (900ms) + smooth 100ms clock display tick
+  onlinePollTimer = setInterval(pollOnlineRoom, 900);
+  onlineClockTimer = setInterval(() => {
+    if (!onlineRoom || activeMode !== 'multiplayer' || mpSubMode !== 'online') return;
+    renderClocksOnly();
+  }, 100);
+}
+
+async function pollOnlineRoom() {
+  if (!onlineRoom || activeMode !== 'multiplayer' || mpSubMode !== 'online') return;
+  try {
+    const res = await callMpApi({
+      action: 'poll',
+      code: onlineRoom.code,
+      playerName: getDisplayName(),
+    });
+    if (!res.ok || !res.room) return;
+    syncOnlineRoomState(res.room);
+  } catch {
+    // Transient network hiccup; next poll recovers cleanly
+  }
+}
+
+function syncOnlineRoomState(nextRoom) {
+  if (!onlineRoom) return;
+  const prevStatus = onlineRoom.status;
+  onlineRoom = nextRoom;
+  onlineWhiteMs = nextRoom.clocks.whiteMs;
+  onlineBlackMs = nextRoom.clocks.blackMs;
+  onlineLastSyncPerf = performance.now();
+
+  // Check if a Rematch started (gameNumber incremented)
+  if ((nextRoom.gameNumber || 1) !== currentOnlineGameNum) {
+    currentOnlineGameNum = nextRoom.gameNumber || 1;
+    selectedSq = -1;
+    legalMovesFromSelected = [];
+    closePromotionPicker();
+    game.loadFen(nextRoom.initialFen || START_FEN);
+    for (const uci of nextRoom.uciMoves || []) {
+      game.playMove(uci);
+    }
+    boardFlipped = nextRoom.role === 'black';
+    audio.playStart();
+    showToast(`Rematch #${currentOnlineGameNum} started — colors swapped!`);
+    renderAll();
+    renderOnlineChatAndReactions(nextRoom);
+    return;
+  }
+
+  // Opponent joined a waiting room
+  if (prevStatus === 'waiting' && nextRoom.status === 'playing') {
+    audio.playStart();
+    showToast('Opponent joined — Match started!');
+  }
+
+  // Reconcile any newly played moves
+  let lastAnimated = null;
+  if (nextRoom.uciMoves.length > game.history.length) {
+    const wasLatest = game.isViewingLatest();
+    const savedIdx = game.viewIndex;
+    game.goToMove(game.history.length);
+
+    for (let i = game.history.length; i < nextRoom.uciMoves.length; i++) {
+      lastAnimated = game.playMove(nextRoom.uciMoves[i]);
+    }
+
+    if (lastAnimated) {
+      playSoundForMove(lastAnimated);
+    }
+    if (!wasLatest) {
+      game.goToMove(savedIdx);
+      lastAnimated = null;
+    }
+  } else if (prevStatus === 'playing' && nextRoom.status === 'finished') {
+    audio.playGameOverNeutral();
+  }
+
+  renderOnlineChatAndReactions(nextRoom);
+  renderAll(lastAnimated);
+}
+
+function renderOnlineChatAndReactions(room) {
+  // Spawn floating bubbles for any unseen emoji reactions
+  for (const r of room.reactions || []) {
+    if (!seenReactionIds.has(r.id)) {
+      seenReactionIds.add(r.id);
+      spawnFloatingReaction(r.emoji, r.senderName);
+    }
+  }
+
+  const chatList = room.chat || [];
+  const sig = chatList.map((c) => c.id).join(',');
+  if (sig !== lastRenderedChatSig) {
+    lastRenderedChatSig = sig;
+    dom.mpChatFeed.innerHTML = chatList
+      .map((c) => {
+        if (c.senderRole === 'system') {
+          return `<div class="chat-line system">${escapeHtml(c.text)}</div>`;
+        }
+        return `<div class="chat-line"><span class="chat-author ${escapeHtml(c.senderRole)}">${escapeHtml(c.senderName)}:</span><span>${escapeHtml(c.text)}</span></div>`;
+      })
+      .join('');
+    dom.mpChatFeed.scrollTop = dom.mpChatFeed.scrollHeight;
+  }
+}
+
+function spawnFloatingReaction(emoji, senderName) {
+  const bubble = document.createElement('div');
+  bubble.className = 'reaction-bubble';
+  const leftPct = 16 + Math.random() * 64;
+  bubble.style.left = `${leftPct.toFixed(1)}%`;
+  bubble.innerHTML = `<span class="rb-emoji">${escapeHtml(emoji)}</span><span>${escapeHtml(senderName)}</span>`;
+  dom.reactionFloats.appendChild(bubble);
+  setTimeout(() => bubble.remove(), 2250);
+}
+
+function leaveOnlineRoom() {
+  stopOnlineRoomTimers(true);
+  onlineRoom = null;
+  clearRoomQueryParam();
+  dom.mpOnlineRoom.classList.add('hidden');
+  dom.mpOnlineLobby.classList.remove('hidden');
+  game.loadFen(START_FEN);
+  boardFlipped = false;
+  renderAll();
+}
+
+async function handleOnlinePlayerMove(moveInput, skipSlideForMover = false) {
+  if (!onlineRoom || onlineRoom.status !== 'playing') return false;
+  const myColor = onlineRoom.role === 'white' ? WHITE : onlineRoom.role === 'black' ? BLACK : 0;
+  if (myColor === 0 || game.turn !== myColor || !game.isViewingLatest()) return false;
+
+  const played = game.playMove(moveInput);
+  if (!played) return false;
+
+  selectedSq = -1;
+  legalMovesFromSelected = [];
+  closePromotionPicker();
+  playSoundForMove(played);
+  renderAll(skipSlideForMover ? { ...played, skipMainPieceAnim: true } : played);
+
+  try {
+    const res = await callMpApi({
+      action: 'move',
+      code: onlineRoom.code,
+      playerName: getDisplayName(),
+      uci: played.uci,
+    });
+    if (res.ok && res.room) {
+      syncOnlineRoomState(res.room);
+    } else if (!res.ok) {
+      game.undo();
+      renderAll();
+      showToast(res.error || 'Move rejected by server');
+    }
+  } catch (err) {
+    game.undo();
+    renderAll();
+    showToast(`Connection error: ${err.message}`);
+  }
+
+  return true;
+}
+
+// Local Pass-and-Play Lifecycle
+function startLocalPassAndPlay(swapColors = false) {
+  stopLocalMpTimers();
+  if (swapColors) {
+    const tmp = dom.localWhiteName.value;
+    dom.localWhiteName.value = dom.localBlackName.value;
+    dom.localBlackName.value = tmp;
+  }
+
+  let fenToLoad = START_FEN;
+  if (localVariant === 'chess960') {
+    let g = generateChess960Fen();
+    if (g.id === 518) g = generateChess960Fen(421);
+    fenToLoad = g.fen;
+  }
+
+  game.loadFen(fenToLoad);
+  boardFlipped = false;
+  selectedSq = -1;
+  legalMovesFromSelected = [];
+  userArrows = [];
+  userRings.clear();
+  closePromotionPicker();
+
+  localTimeConfig = parseTimeControl(localTimeKey);
+  localWhiteMs = localTimeConfig.baseMs;
+  localBlackMs = localTimeConfig.baseMs;
+  localMatchOver = false;
+  localEndInfo = null;
+
+  if (localTimeConfig.enabled) {
+    localLastTick = performance.now();
+    localClockTimer = setInterval(() => {
+      if (localMatchOver || game.history.length === 0 || activeMode !== 'multiplayer' || mpSubMode !== 'local') {
+        localLastTick = performance.now();
+        return;
+      }
+      const now = performance.now();
+      const delta = now - localLastTick;
+      localLastTick = now;
+
+      const latestTurn = getLatestTurn();
+      if (latestTurn === WHITE) {
+        localWhiteMs -= delta;
+        if (localWhiteMs <= 0) {
+          localWhiteMs = 0;
+          localMatchOver = true;
+          localEndInfo = { outcome: 'black', reason: 'timeout', resultPgn: '0-1' };
+          audio.playGameOverNeutral();
+          renderAll();
+          return;
+        }
+      } else {
+        localBlackMs -= delta;
+        if (localBlackMs <= 0) {
+          localBlackMs = 0;
+          localMatchOver = true;
+          localEndInfo = { outcome: 'white', reason: 'timeout', resultPgn: '1-0' };
+          audio.playGameOverNeutral();
+          renderAll();
+          return;
+        }
+      }
+      renderClocksOnly();
+    }, 100);
+  }
+
+  audio.playStart();
+  renderAll();
+}
+
+function handleLocalPassAndPlayMove(moveInput, skipSlideForMover = false) {
+  if (localMatchOver || !game.isViewingLatest()) return false;
+  clearTimeout(localAutoFlipTimer);
+
+  const played = game.playMove(moveInput);
+  if (!played) return false;
+
+  selectedSq = -1;
+  legalMovesFromSelected = [];
+  userArrows = [];
+  userRings.clear();
+  closePromotionPicker();
+
+  if (localTimeConfig.enabled) {
+    if (played.color === WHITE) localWhiteMs += localTimeConfig.incMs;
+    else localBlackMs += localTimeConfig.incMs;
+    localLastTick = performance.now();
+  }
+
+  const status = game.getGameStatus();
+  if (status.over) {
+    localMatchOver = true;
+    localEndInfo = {
+      outcome: status.outcome,
+      reason: status.reason,
+      resultPgn: status.resultPgn,
+    };
+    if (status.outcome === 'draw') audio.playGameOverNeutral();
+    else audio.playVictory();
+    renderAll(skipSlideForMover ? { ...played, skipMainPieceAnim: true } : played);
+    return true;
+  }
+
+  playSoundForMove(played);
+  renderAll(skipSlideForMover ? { ...played, skipMainPieceAnim: true } : played);
+
+  if (dom.localAutoflipCheckbox.checked) {
+    localAutoFlipTimer = setTimeout(() => {
+      if (activeMode === 'multiplayer' && mpSubMode === 'local' && !localMatchOver) {
+        boardFlipped = game.turn === BLACK;
+        renderAll();
+      }
+    }, 420);
+  }
+
+  return true;
+}
+
+function renderMultiplayerPanels() {
+  // Move list shared across Online & Local
+  renderMoveListInto(dom.mpMoveList);
+
+  const viewingPast = !game.isViewingLatest();
+  dom.mpHistoryNotice.classList.toggle('hidden', !viewingPast);
+  dom.btnMpFirst.disabled = game.viewIndex === 0;
+  dom.btnMpPrev.disabled = game.viewIndex === 0;
+  dom.btnMpNext.disabled = game.viewIndex >= game.history.length;
+  dom.btnMpLast.disabled = game.viewIndex >= game.history.length;
+
+  if (mpSubMode === 'local') {
+    dom.mpOfferBanner.classList.add('hidden');
+    dom.mpSecIcon.textContent = '↩';
+    dom.mpSecLabel.textContent = 'Takeback';
+    dom.btnMpSecondary.disabled = game.history.length === 0;
+
+    const wName = (dom.localWhiteName.value || 'Player 1').trim();
+    const bName = (dom.localBlackName.value || 'Player 2').trim();
+
+    if (localMatchOver && localEndInfo) {
+      dom.mpStatusIndicator.className = 'status-indicator over';
+      if (localEndInfo.outcome === 'draw') {
+        dom.mpStatusText.textContent = `Draw (${localEndInfo.reason})`;
+      } else {
+        const winnerName = localEndInfo.outcome === 'white' ? wName : bName;
+        dom.mpStatusText.textContent = `${winnerName} wins (${localEndInfo.reason})!`;
+      }
+      dom.btnMpDraw.disabled = true;
+      dom.mpResignIcon.textContent = '🔄';
+      dom.mpResignLabel.textContent = 'Rematch';
+      dom.btnMpResign.disabled = false;
+    } else {
+      const inCheck = game.inCheck(game.turn);
+      const activeName = game.turn === WHITE ? wName : bName;
+      dom.mpStatusIndicator.className = `status-indicator ${inCheck ? 'check' : game.turn === BLACK ? 'black' : 'white'}`;
+      dom.mpStatusText.textContent = inCheck
+        ? `Check! · ${activeName}'s turn`
+        : `${activeName}'s turn (${game.turn === WHITE ? 'White' : 'Black'})`;
+      dom.mpDrawLabel.textContent = 'Agree Draw';
+      dom.btnMpDraw.disabled = game.history.length === 0;
+      dom.mpResignIcon.textContent = '🏳';
+      dom.mpResignLabel.textContent = 'Resign';
+      dom.btnMpResign.disabled = false;
+    }
+    return;
+  }
+
+  // Online Sub-Mode
+  dom.mpSecIcon.textContent = '📋';
+  dom.mpSecLabel.textContent = 'Copy PGN';
+  dom.btnMpSecondary.disabled = !onlineRoom;
+
+  if (!onlineRoom) {
+    dom.mpOfferBanner.classList.add('hidden');
+    dom.mpStatusIndicator.className = 'status-indicator white';
+    dom.mpStatusText.textContent = 'Online Lobby · Quick Match or Private Room';
+    dom.btnMpDraw.disabled = true;
+    dom.btnMpResign.disabled = true;
+    return;
+  }
+
+  dom.mpRoomCodePill.textContent = `ROOM ${onlineRoom.code}`;
+  dom.mpBigCode.textContent = onlineRoom.code;
+  dom.mpWaitingCard.classList.toggle('hidden', onlineRoom.status !== 'waiting');
+
+  if (onlineRoom.role === 'white') dom.mpRoleBadge.textContent = '♔ Playing White';
+  else if (onlineRoom.role === 'black') dom.mpRoleBadge.textContent = '♚ Playing Black';
+  else dom.mpRoleBadge.textContent = '👁 Spectator';
+
+  dom.mpSpecBadge.textContent = `👁 ${onlineRoom.spectatorCount || 0}`;
+  dom.mpSpecBadge.title =
+    onlineRoom.spectatorNames && onlineRoom.spectatorNames.length > 0
+      ? `Spectating: ${onlineRoom.spectatorNames.join(', ')}`
+      : 'No spectators currently watching';
+
+  const isSeatedPlayer = onlineRoom.role === 'white' || onlineRoom.role === 'black';
+
+  // Offer Banner (Draw or Rematch)
+  dom.mpOfferBanner.classList.add('hidden');
+  if (isSeatedPlayer && onlineRoom.status === 'playing' && onlineRoom.drawOfferBy) {
+    dom.mpOfferBanner.classList.remove('hidden');
+    if (onlineRoom.drawOfferBy !== onlineRoom.role) {
+      dom.mpOfferText.textContent = '🤝 Opponent offered a draw';
+      dom.mpOfferActions.classList.remove('hidden');
+      dom.btnMpOfferDecline.classList.remove('hidden');
+    } else {
+      dom.mpOfferText.textContent = '⏳ Draw offer sent — waiting for opponent...';
+      dom.mpOfferActions.classList.add('hidden');
+    }
+  } else if (isSeatedPlayer && onlineRoom.status === 'finished') {
+    const myRole = onlineRoom.role;
+    const oppRole = myRole === 'white' ? 'black' : 'white';
+    if (onlineRoom.rematchVotes[oppRole] && !onlineRoom.rematchVotes[myRole]) {
+      dom.mpOfferBanner.classList.remove('hidden');
+      dom.mpOfferText.textContent = '🔄 Opponent wants a rematch (colors swap!)';
+      dom.mpOfferActions.classList.remove('hidden');
+      dom.btnMpOfferDecline.classList.add('hidden');
+    } else if (onlineRoom.rematchVotes[myRole] && !onlineRoom.rematchVotes[oppRole]) {
+      dom.mpOfferBanner.classList.remove('hidden');
+      dom.mpOfferText.textContent = '⏳ Rematch requested — waiting for opponent...';
+      dom.mpOfferActions.classList.add('hidden');
+    }
+  }
+
+  // Status Banner & Action Buttons
+  if (onlineRoom.status === 'waiting') {
+    dom.mpStatusIndicator.className = 'status-indicator over';
+    dom.mpStatusText.textContent = 'Waiting for opponent to join room...';
+    dom.btnMpDraw.disabled = true;
+    dom.btnMpResign.disabled = true;
+  } else if (onlineRoom.status === 'finished' && onlineRoom.result) {
+    dom.mpStatusIndicator.className = 'status-indicator over';
+    const r = onlineRoom.result;
+    if (r.outcome === 'draw') {
+      dom.mpStatusText.textContent = `Match Drawn (${r.reason})`;
+    } else {
+      const winPlayer = r.outcome === 'white' ? onlineRoom.players.white : onlineRoom.players.black;
+      dom.mpStatusText.textContent = `${winPlayer ? winPlayer.name : r.outcome} wins (${r.reason})!`;
+    }
+    dom.btnMpDraw.disabled = true;
+    dom.mpResignIcon.textContent = '🔄';
+    dom.mpResignLabel.textContent = 'Rematch';
+    dom.btnMpResign.disabled = !isSeatedPlayer || Boolean(onlineRoom.rematchVotes[onlineRoom.role]);
+  } else {
+    const inCheck = game.inCheck(game.turn);
+    const turnRole = game.turn === WHITE ? 'white' : 'black';
+    const activePlayer = onlineRoom.players[turnRole];
+    const activeLabel =
+      onlineRoom.role === turnRole
+        ? 'Your turn'
+        : `${activePlayer ? activePlayer.name : turnRole}'s turn`;
+    dom.mpStatusIndicator.className = `status-indicator ${inCheck ? 'check' : game.turn === BLACK ? 'black' : 'white'}`;
+    dom.mpStatusText.textContent = inCheck ? `Check! · ${activeLabel}` : activeLabel;
+
+    dom.mpDrawLabel.textContent = 'Offer Draw';
+    dom.btnMpDraw.disabled = !isSeatedPlayer || onlineRoom.drawOfferBy === onlineRoom.role;
+    dom.mpResignIcon.textContent = '🏳';
+    dom.mpResignLabel.textContent = 'Resign';
+    dom.btnMpResign.disabled = !isSeatedPlayer;
+  }
+}
+
+// ==================== 3. LEARN MODE (INTERACTIVE CHESS ACADEMY) ====================
 function clearLessonTimers() {
   lessonTimers.forEach((t) => clearTimeout(t));
   lessonTimers = [];
@@ -898,7 +1625,6 @@ function startAcademyLesson(lIdx, sIdx = 0) {
   lessonStepIndex = Math.max(0, Math.min(lesson.steps.length - 1, sIdx));
   const step = lesson.steps[lessonStepIndex];
 
-  // Auto-show guide arrow on the very first lesson to welcome beginners
   showLessonGuide = lessonIndex === 0 && lessonStepIndex === 0;
   lessonBusy = Boolean(step.preMoveUci);
 
@@ -969,7 +1695,6 @@ function handleAcademyMove(moveInput, skipSlideForMover = false) {
     return true;
   }
 
-  // Correct Lesson Move!
   playSoundForMove(played);
   renderBoard(skipSlideForMover ? { ...played, skipMainPieceAnim: true } : played);
   showLessonGuide = false;
@@ -1050,9 +1775,8 @@ function renderAcademyStepCard() {
   dom.btnLessonNext.disabled = lessonIndex >= ACADEMY_LESSONS.length - 1;
 }
 
-// ==================== 3. PUZZLE RUSH MODE ====================
+// ==================== 4. PUZZLE RUSH MODE ====================
 function buildShuffledPuzzleQueue() {
-  // Keep progressive difficulty while lightly shuffling adjacent pairs within 4-puzzle bands
   const copy = [...PUZZLE_BANK];
   for (let band = 0; band < copy.length; band += 4) {
     const end = Math.min(copy.length, band + 4);
@@ -1084,7 +1808,7 @@ function startPuzzleRush(subMode = puzzleSubMode) {
   puzzleOver = false;
   puzzleBusy = false;
   puzzleHintSq = -1;
-  puzzleTimeMs = 180000; // 3 minutes
+  puzzleTimeMs = 180000;
 
   if (puzzleSubMode === 'rush') {
     puzzleLastTick = performance.now();
@@ -1109,7 +1833,6 @@ function startPuzzleRush(subMode = puzzleSubMode) {
 
 function loadCurrentPuzzle() {
   if (puzzleCursor >= puzzleQueue.length) {
-    // Player cleared the entire bank—recycle high-tier puzzles for marathon runs!
     puzzleQueue.push(...PUZZLE_BANK.slice(12));
   }
   currentPuzzle = puzzleQueue[puzzleCursor];
@@ -1149,7 +1872,6 @@ function handlePuzzleMove(moveInput, skipSlideForMover = false) {
   const isMateAlternative = played.san.endsWith('#');
 
   if (played.uci !== expectedUci && !isMateAlternative) {
-    // Strike!
     puzzleStrikes++;
     puzzleBusy = true;
     audio.playGameOverNeutral();
@@ -1176,14 +1898,12 @@ function handlePuzzleMove(moveInput, skipSlideForMover = false) {
     return true;
   }
 
-  // Correct Tactical Move!
   playSoundForMove(played);
   renderBoard(skipSlideForMover ? { ...played, skipMainPieceAnim: true } : played);
   renderOverlay();
   puzzleSolIdx++;
 
   if (puzzleSolIdx >= currentPuzzle.solution.length || isMateAlternative) {
-    // Puzzle Completely Solved!
     puzzleScore++;
     puzzleTrail.push({ rating: currentPuzzle.rating, solved: true });
     updatePuzzleHighScore();
@@ -1201,7 +1921,6 @@ function handlePuzzleMove(moveInput, skipSlideForMover = false) {
       loadCurrentPuzzle();
     }, 680);
   } else {
-    // Play Defender's Forced Reply after 360ms
     puzzleBusy = true;
     const replyUci = currentPuzzle.solution[puzzleSolIdx];
     setTimeout(() => {
@@ -1309,9 +2028,11 @@ function renderAll(animatedMove = null) {
   if (activeMode === 'play') {
     renderOpponentAndLadder();
     renderOpeningBanner();
-    renderMoveList();
+    renderMoveListInto(dom.moveList);
     renderEvalGraphAndAccuracy();
     renderStatusAndControls();
+  } else if (activeMode === 'multiplayer') {
+    renderMultiplayerPanels();
   } else if (activeMode === 'learn') {
     renderAcademySidebar();
     renderAcademyStepCard();
@@ -1413,7 +2134,6 @@ function renderBoard(animatedMove = null) {
     ? (game.turn === WHITE ? game.wKingSq : game.bKingSq)
     : -1;
 
-  // Map legal destination squares (supporting Chess960 castling onto own Rook as well)
   const legalDestMap = new Map();
   for (const m of legalMovesFromSelected) {
     if (m.to !== m.from) {
@@ -1519,7 +2239,6 @@ function buildSvgArrow(fromSq, toSq, color, markerId) {
 function renderOverlay() {
   let svgHtml = '';
 
-  // 1. Live Teacher Threat Radar in Play mode
   if (
     activeMode === 'play' &&
     appState.teacherCoachEnabled &&
@@ -1534,7 +2253,6 @@ function renderOverlay() {
     }
   }
 
-  // 2. Academy Target Squares & Guide Arrows in Learn mode
   if (activeMode === 'learn') {
     const lesson = ACADEMY_LESSONS[lessonIndex];
     const step = lesson.steps[lessonStepIndex];
@@ -1562,13 +2280,11 @@ function renderOverlay() {
     }
   }
 
-  // 3. Puzzle Hint Piece Highlight
   if (activeMode === 'puzzle' && puzzleHintSq >= 0 && !puzzleOver) {
     const [cx, cy] = sqCenterSvg(puzzleHintSq);
     svgHtml += `<circle cx="${cx}" cy="${cy}" r="43" fill="rgba(235, 184, 78, 0.18)" stroke="rgba(235, 184, 78, 0.95)" stroke-width="7" />`;
   }
 
-  // 4. User right-click rings & arrows
   for (const sq of userRings) {
     const [cx, cy] = sqCenterSvg(sq);
     svgHtml += `<circle cx="${cx}" cy="${cy}" r="42" fill="none" stroke="rgba(94, 198, 145, 0.82)" stroke-width="7" />`;
@@ -1577,7 +2293,6 @@ function renderOverlay() {
     svgHtml += buildSvgArrow(arr.from, arr.to, 'rgba(94, 198, 145, 0.82)', 'arrow-plan');
   }
 
-  // 5. Coach Hint arrow in Play mode
   if (activeMode === 'play' && activeHint && game.isViewingLatest()) {
     const [cx, cy] = sqCenterSvg(activeHint.from);
     svgHtml += `<circle cx="${cx}" cy="${cy}" r="42" fill="none" stroke="rgba(235, 184, 78, 0.88)" stroke-width="6" stroke-dasharray="12 8" />`;
@@ -1640,51 +2355,63 @@ function renderPlayerBars() {
 }
 
 function populateSingleBar(sideColor, els, mat) {
-  const isHuman = sideColor === humanColor;
-  if (activeMode === 'learn') {
-    if (isHuman) {
-      els.avatar.textContent = 'YOU';
-      els.avatar.className = 'player-avatar human';
-      els.name.textContent = 'Student';
-      els.rating.textContent = '(Academy)';
+  if (activeMode === 'multiplayer') {
+    if (mpSubMode === 'local') {
+      const pName = sideColor === WHITE
+        ? (dom.localWhiteName.value || 'Player 1').trim()
+        : (dom.localBlackName.value || 'Player 2').trim();
+      els.avatar.textContent = sideColor === WHITE ? 'P1' : 'P2';
+      els.avatar.className = `player-avatar ${sideColor === WHITE ? 'human' : 'opp'}`;
+      els.name.textContent = pName;
+      els.rating.textContent = sideColor === WHITE ? '(White)' : '(Black)';
+    } else if (onlineRoom) {
+      const seat = sideColor === WHITE ? onlineRoom.players.white : onlineRoom.players.black;
+      const isMe =
+        (sideColor === WHITE && onlineRoom.role === 'white') ||
+        (sideColor === BLACK && onlineRoom.role === 'black');
+      els.avatar.textContent = isMe ? 'YOU' : sideColor === WHITE ? '♔' : '♚';
+      els.avatar.className = `player-avatar ${isMe ? 'human' : 'opp'}`;
+      els.name.textContent = seat ? seat.name : 'Waiting for player...';
+      els.rating.textContent = sideColor === WHITE ? '(White)' : '(Black)';
     } else {
-      els.avatar.textContent = '🎓';
+      els.avatar.textContent = sideColor === WHITE ? '♔' : '♚';
       els.avatar.className = 'player-avatar opp';
-      els.name.textContent = 'Chess Teacher';
-      els.rating.textContent = '(Demonstration)';
+      els.name.textContent = sideColor === WHITE ? 'White Seat' : 'Black Seat';
+      els.rating.textContent = '';
     }
+  } else if (activeMode === 'learn') {
+    const isHuman = sideColor === humanColor;
+    els.avatar.textContent = isHuman ? 'YOU' : '🎓';
+    els.avatar.className = `player-avatar ${isHuman ? 'human' : 'opp'}`;
+    els.name.textContent = isHuman ? 'Student' : 'Chess Teacher';
+    els.rating.textContent = isHuman ? '(Academy)' : '(Demonstration)';
     els.captures.innerHTML = '';
     els.advantage.classList.add('hidden');
     return;
-  }
-
-  if (activeMode === 'puzzle') {
-    if (isHuman) {
-      els.avatar.textContent = 'YOU';
-      els.avatar.className = 'player-avatar human';
-      els.name.textContent = 'Solver';
-      els.rating.textContent = `(${humanColor === WHITE ? 'White' : 'Black'})`;
-    } else {
-      els.avatar.textContent = '⚡';
-      els.avatar.className = 'player-avatar opp';
-      els.name.textContent = 'Tactical Puzzle';
-      els.rating.textContent = currentPuzzle ? `(${currentPuzzle.rating})` : '';
-    }
+  } else if (activeMode === 'puzzle') {
+    const isHuman = sideColor === humanColor;
+    els.avatar.textContent = isHuman ? 'YOU' : '⚡';
+    els.avatar.className = `player-avatar ${isHuman ? 'human' : 'opp'}`;
+    els.name.textContent = isHuman ? 'Solver' : 'Tactical Puzzle';
+    els.rating.textContent = isHuman
+      ? `(${humanColor === WHITE ? 'White' : 'Black'})`
+      : currentPuzzle ? `(${currentPuzzle.rating})` : '';
     els.captures.innerHTML = '';
     els.advantage.classList.add('hidden');
     return;
-  }
-
-  if (isHuman) {
-    els.avatar.textContent = 'YOU';
-    els.avatar.className = 'player-avatar human';
-    els.name.textContent = 'You';
-    els.rating.textContent = sideColor === WHITE ? '(White)' : '(Black)';
   } else {
-    els.avatar.textContent = currentLevel.monogram;
-    els.avatar.className = 'player-avatar opp';
-    els.name.textContent = currentLevel.name;
-    els.rating.textContent = `(${currentLevel.elo})`;
+    const isHuman = sideColor === humanColor;
+    if (isHuman) {
+      els.avatar.textContent = 'YOU';
+      els.avatar.className = 'player-avatar human';
+      els.name.textContent = 'You';
+      els.rating.textContent = sideColor === WHITE ? '(White)' : '(Black)';
+    } else {
+      els.avatar.textContent = currentLevel.monogram;
+      els.avatar.className = 'player-avatar opp';
+      els.name.textContent = currentLevel.name;
+      els.rating.textContent = `(${currentLevel.elo})`;
+    }
   }
 
   const capturedList = sideColor === WHITE ? mat.capturedByWhite : mat.capturedByBlack;
@@ -1703,6 +2430,56 @@ function populateSingleBar(sideColor, els, mat) {
 }
 
 function renderClocksOnly() {
+  const topColor = boardFlipped ? WHITE : BLACK;
+  const bottomColor = -topColor;
+
+  if (activeMode === 'multiplayer') {
+    if (mpSubMode === 'local') {
+      if (!localTimeConfig.enabled) {
+        dom.topClock.textContent = '∞';
+        dom.topClock.className = 'chess-clock untimed';
+        dom.bottomClock.textContent = '∞';
+        dom.bottomClock.className = 'chess-clock untimed';
+        return;
+      }
+      const updateLoc = (el, col) => {
+        const ms = col === WHITE ? localWhiteMs : localBlackMs;
+        el.textContent = formatClockMs(ms);
+        const isAct = !localMatchOver && game.history.length > 0 && getLatestTurn() === col;
+        el.className = `chess-clock${isAct ? ' active' : ''}${ms <= 20000 ? ' low-time' : ''}`;
+      };
+      updateLoc(dom.topClock, topColor);
+      updateLoc(dom.bottomClock, bottomColor);
+      return;
+    }
+
+    // Online Room Clocks
+    if (!onlineRoom || !onlineRoom.timeEnabled) {
+      dom.topClock.textContent = '∞';
+      dom.topClock.className = 'chess-clock untimed';
+      dom.bottomClock.textContent = '∞';
+      dom.bottomClock.className = 'chess-clock untimed';
+      return;
+    }
+    const drift =
+      onlineRoom.status === 'playing' && onlineRoom.uciMoves.length > 0
+        ? Math.max(0, performance.now() - onlineLastSyncPerf)
+        : 0;
+    const activeTurn = onlineRoom.uciMoves.length % 2 === 0 ? WHITE : BLACK;
+    const wLive = activeTurn === WHITE ? Math.max(0, onlineWhiteMs - drift) : onlineWhiteMs;
+    const bLive = activeTurn === BLACK ? Math.max(0, onlineBlackMs - drift) : onlineBlackMs;
+
+    const updateOnl = (el, col) => {
+      const ms = col === WHITE ? wLive : bLive;
+      el.textContent = formatClockMs(ms);
+      const isAct = onlineRoom.status === 'playing' && onlineRoom.uciMoves.length > 0 && activeTurn === col;
+      el.className = `chess-clock${isAct ? ' active' : ''}${ms <= 20000 ? ' low-time' : ''}`;
+    };
+    updateOnl(dom.topClock, topColor);
+    updateOnl(dom.bottomClock, bottomColor);
+    return;
+  }
+
   if (activeMode === 'puzzle') {
     dom.topClock.textContent = '—';
     dom.topClock.className = 'chess-clock untimed';
@@ -1724,8 +2501,6 @@ function renderClocksOnly() {
     return;
   }
 
-  const topColor = boardFlipped ? WHITE : BLACK;
-  const bottomColor = -topColor;
   updatePlayClockEl(dom.topClock, topColor);
   updatePlayClockEl(dom.bottomClock, bottomColor);
 }
@@ -1738,13 +2513,12 @@ function updatePlayClockEl(clockEl, sideColor) {
   clockEl.className = `chess-clock${isActive ? ' active' : ''}${isLow ? ' low-time' : ''}`;
 }
 
-function renderMoveList() {
+function renderMoveListInto(containerEl) {
   if (game.history.length === 0) {
-    dom.moveList.innerHTML = `
-      <div class="empty-moves">
-        Make a move on the board (click or drag), or toggle <strong>Teacher</strong> in the top bar for live threat alerts &amp; move coaching.
-      </div>
-    `;
+    containerEl.innerHTML =
+      activeMode === 'multiplayer'
+        ? `<div class="empty-moves">Waiting for opening move...</div>`
+        : `<div class="empty-moves">Make a move on the board (click or drag), or toggle <strong>Teacher</strong> in the top bar for live threat alerts &amp; move coaching.</div>`;
     return;
   }
 
@@ -1763,7 +2537,7 @@ function renderMoveList() {
     }
   }
 
-  dom.moveList.innerHTML = rows
+  containerEl.innerHTML = rows
     .map((r) => {
       const wCell = r.white
         ? `<div class="move-cell${game.viewIndex === r.white.ply ? ' active' : ''}" data-ply="${r.white.ply}">${r.white.san}</div>`
@@ -1775,7 +2549,7 @@ function renderMoveList() {
     })
     .join('');
 
-  const activeCell = dom.moveList.querySelector('.move-cell.active');
+  const activeCell = containerEl.querySelector('.move-cell.active');
   if (activeCell) {
     activeCell.scrollIntoView({ block: 'nearest' });
   }
@@ -1818,22 +2592,43 @@ function renderStatusAndControls() {
   dom.resignLabel.textContent = matchOver ? 'Rematch' : 'Resign';
 }
 
-// ==================== DISPATCH MOVE ACROSS ACTIVE MODE ====================
+// ==================== BOARD INTERACTION & MOVE DISPATCH ====================
+function getControllableColor() {
+  if (activeMode === 'multiplayer') {
+    if (mpSubMode === 'local') return localMatchOver ? 0 : game.turn;
+    if (!onlineRoom || onlineRoom.status !== 'playing') return 0;
+    if (onlineRoom.role === 'white') return WHITE;
+    if (onlineRoom.role === 'black') return BLACK;
+    return 0; // Spectators cannot move pieces
+  }
+  return humanColor;
+}
+
 function canInteractWithBoard() {
+  const cColor = getControllableColor();
+  if (cColor === 0 || game.turn !== cColor) return false;
   if (activeMode === 'play') {
-    return !matchOver && !aiThinking && game.isViewingLatest() && game.turn === humanColor;
+    return !matchOver && !aiThinking && game.isViewingLatest();
+  }
+  if (activeMode === 'multiplayer') {
+    return game.isViewingLatest();
   }
   if (activeMode === 'learn') {
-    return !lessonBusy && game.turn === humanColor;
+    return !lessonBusy;
   }
   if (activeMode === 'puzzle') {
-    return !puzzleOver && !puzzleBusy && game.turn === humanColor;
+    return !puzzleOver && !puzzleBusy;
   }
   return false;
 }
 
 function dispatchHumanMove(moveInput, skipSlideForMover = false) {
   if (activeMode === 'play') return executePlayModeMove(moveInput, skipSlideForMover);
+  if (activeMode === 'multiplayer') {
+    return mpSubMode === 'local'
+      ? handleLocalPassAndPlayMove(moveInput, skipSlideForMover)
+      : handleOnlinePlayerMove(moveInput, skipSlideForMover);
+  }
   if (activeMode === 'learn') return handleAcademyMove(moveInput, skipSlideForMover);
   if (activeMode === 'puzzle') return handlePuzzleMove(moveInput, skipSlideForMover);
   return false;
@@ -1848,9 +2643,9 @@ function findMatchingLegalMovesForTarget(targetSq) {
   });
 }
 
-// Promotion Popover
 function openPromotionPicker(fromSq, toSq) {
   pendingPromotion = { from: fromSq, to: toSq };
+  const moverSign = getControllableColor() || game.turn;
   const toVis = sqToVis(toSq);
   const visCol = toVis & 7;
   const visRow = toVis >> 3;
@@ -1869,7 +2664,7 @@ function openPromotionPicker(fromSq, toSq) {
     .map(
       (pieceType) => `
       <button type="button" class="promo-option" data-promo="${pieceType}" title="Promote to ${PIECE_NAMES[pieceType]}">
-        ${getPieceSvg(humanColor * pieceType)}
+        ${getPieceSvg(moverSign * pieceType)}
       </button>
     `
     )
@@ -1897,7 +2692,6 @@ function closePromotionPicker() {
   dom.promoPopover.classList.add('hidden');
 }
 
-// ==================== BOARD POINTER EVENTS ====================
 function bindBoardEvents() {
   dom.board.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -1924,7 +2718,6 @@ function bindBoardEvents() {
 
     if (!canInteractWithBoard()) return;
 
-    // Check if clicking a legal destination of an already-selected piece (including Chess960 own-Rook castle)
     const matchingMoves = selectedSq >= 0 ? findMatchingLegalMovesForTarget(sq) : [];
     if (selectedSq >= 0 && matchingMoves.length > 0) {
       if (matchingMoves.some((m) => m.isPromotion)) {
@@ -1936,7 +2729,8 @@ function bindBoardEvents() {
     }
 
     const piece = game.board[sq];
-    if (piece !== EMPTY && piece * humanColor > 0) {
+    const cColor = getControllableColor();
+    if (piece !== EMPTY && cColor !== 0 && piece * cColor > 0) {
       const wasAlreadySelected = selectedSq === sq;
       selectedSq = sq;
       legalMovesFromSelected = game.getLegalMovesFrom(sq);
@@ -2039,7 +2833,7 @@ function bindBoardEvents() {
   });
 }
 
-// ==================== PLAY ACTIONS, MODALS & HOTKEYS ====================
+// ==================== CONTROLS, MODALS & HOTKEYS ====================
 function handleTakeback() {
   if (activeMode !== 'play' || game.history.length === 0) return;
 
@@ -2089,7 +2883,7 @@ function handleHintRequest() {
 }
 
 function navigateHistory(targetIdx) {
-  if (activeMode !== 'play') return;
+  if (activeMode !== 'play' && activeMode !== 'multiplayer') return;
   closePromotionPicker();
   selectedSq = -1;
   legalMovesFromSelected = [];
@@ -2098,8 +2892,10 @@ function navigateHistory(targetIdx) {
   if (nextIdx !== prevIdx) {
     const animMove = nextIdx === prevIdx + 1 ? game.history[nextIdx - 1] : null;
     audio.playMove();
-    const cachedCp = evalByPly[nextIdx];
-    if (cachedCp !== undefined) updateEvalDisplay(cachedCp, null);
+    if (activeMode === 'play') {
+      const cachedCp = evalByPly[nextIdx];
+      if (cachedCp !== undefined) updateEvalDisplay(cachedCp, null);
+    }
     renderAll(animMove);
   }
 }
@@ -2157,6 +2953,26 @@ function openFenPgnModal() {
 }
 
 function generateCurrentPgn() {
+  if (activeMode === 'multiplayer') {
+    if (mpSubMode === 'local') {
+      return game.toPgn({
+        Event: 'Atelier Local Pass & Play',
+        White: (dom.localWhiteName.value || 'Player 1').trim(),
+        Black: (dom.localBlackName.value || 'Player 2').trim(),
+        Result: localEndInfo ? localEndInfo.resultPgn : undefined,
+      });
+    }
+    if (onlineRoom) {
+      return game.toPgn({
+        Event: `Atelier Online Room ${onlineRoom.code}`,
+        White: onlineRoom.players.white ? onlineRoom.players.white.name : 'White',
+        Black: onlineRoom.players.black ? onlineRoom.players.black.name : 'Black',
+        Result: onlineRoom.result ? onlineRoom.result.resultPgn : undefined,
+        TimeControl: onlineRoom.timeEnabled ? onlineRoom.timeKey : '-',
+      });
+    }
+  }
+
   const whiteName = humanColor === WHITE ? 'Player' : `${currentLevel.name} (Lvl ${currentLevel.id} · ${currentLevel.elo})`;
   const blackName = humanColor === BLACK ? 'Player' : `${currentLevel.name} (Lvl ${currentLevel.id} · ${currentLevel.elo})`;
   return game.toPgn({
@@ -2168,14 +2984,12 @@ function generateCurrentPgn() {
 }
 
 function bindUiControls() {
-  // Mode Switcher
   dom.modeSwitcher.addEventListener('click', (e) => {
     const tab = e.target.closest('.mode-tab[data-mode]');
     if (!tab || tab.dataset.mode === activeMode) return;
     switchMode(tab.dataset.mode);
   });
 
-  // Theme Swatches
   document.querySelectorAll('.theme-swatch').forEach((btn) => {
     btn.addEventListener('click', () => {
       appState.theme = btn.dataset.theme;
@@ -2218,10 +3032,12 @@ function bindUiControls() {
   dom.btnNewGame.addEventListener('click', openNewGameModal);
 
   // Move list & Interactive Eval Graph scrubbing
-  dom.moveList.addEventListener('click', (e) => {
-    const cell = e.target.closest('.move-cell[data-ply]');
-    if (!cell) return;
-    navigateHistory(Number(cell.dataset.ply));
+  [dom.moveList, dom.mpMoveList].forEach((listEl) => {
+    listEl.addEventListener('click', (e) => {
+      const cell = e.target.closest('.move-cell[data-ply]');
+      if (!cell) return;
+      navigateHistory(Number(cell.dataset.ply));
+    });
   });
 
   dom.liveEvalGraph.addEventListener('click', (e) => {
@@ -2266,7 +3082,234 @@ function bindUiControls() {
     });
   });
 
-  // Academy Controls
+  // ==================== MULTIPLAYER CONTROLS ====================
+  dom.mpSubmodeSwitcher.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn[data-mpsub]');
+    if (!btn || btn.dataset.mpsub === mpSubMode) return;
+    switchMpSubMode(btn.dataset.mpsub);
+  });
+
+  dom.mpLobbyVariant.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn[data-mpvar]');
+    if (!btn) return;
+    mpLobbyVariant = btn.dataset.mpvar;
+    syncSegmentedControl(dom.mpLobbyVariant, 'mpvar', mpLobbyVariant);
+  });
+
+  dom.mpLobbyTime.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn[data-mptime]');
+    if (!btn) return;
+    mpLobbyTimeKey = btn.dataset.mptime;
+    syncSegmentedControl(dom.mpLobbyTime, 'mptime', mpLobbyTimeKey);
+  });
+
+  dom.btnMpQuickmatch.addEventListener('click', startQuickMatchSearch);
+  dom.btnMpCancelQueue.addEventListener('click', () => stopOnlineRoomTimers(true));
+  dom.btnMpCreate.addEventListener('click', createOnlineRoom);
+
+  dom.btnMpJoin.addEventListener('click', () => {
+    joinOnlineRoomByCode(dom.mpJoinCodeInput.value);
+  });
+  dom.mpJoinCodeInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') joinOnlineRoomByCode(dom.mpJoinCodeInput.value);
+  });
+
+  dom.btnMpCopyLink.addEventListener('click', async () => {
+    if (!onlineRoom) return;
+    await navigator.clipboard.writeText(buildRoomInviteUrl(onlineRoom.code));
+    showToast(`Invite link copied for Room ${onlineRoom.code}!`);
+  });
+
+  dom.btnMpLeave.addEventListener('click', leaveOnlineRoom);
+
+  dom.mpEmojiBar.addEventListener('click', async (e) => {
+    const btn = e.target.closest('.emoji-btn[data-emoji]');
+    if (!btn || !onlineRoom) return;
+    const emoji = btn.dataset.emoji;
+    try {
+      const res = await callMpApi({
+        action: 'react',
+        code: onlineRoom.code,
+        playerName: getDisplayName(),
+        emoji,
+      });
+      if (res.ok && res.room) renderOnlineChatAndReactions(res.room);
+    } catch {
+      // ignore transient error
+    }
+  });
+
+  dom.mpChatForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!onlineRoom) return;
+    const text = dom.mpChatInput.value.trim();
+    if (!text) return;
+    dom.mpChatInput.value = '';
+    try {
+      const res = await callMpApi({
+        action: 'chat',
+        code: onlineRoom.code,
+        playerName: getDisplayName(),
+        text,
+      });
+      if (res.ok && res.room) renderOnlineChatAndReactions(res.room);
+    } catch (err) {
+      showToast(`Chat error: ${err.message}`);
+    }
+  });
+
+  // Local Pass & Play Controls
+  dom.localVariantSelector.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn[data-locvar]');
+    if (!btn) return;
+    localVariant = btn.dataset.locvar;
+    syncSegmentedControl(dom.localVariantSelector, 'locvar', localVariant);
+  });
+
+  dom.localTimeSelector.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn[data-loctime]');
+    if (!btn) return;
+    localTimeKey = btn.dataset.loctime;
+    syncSegmentedControl(dom.localTimeSelector, 'loctime', localTimeKey);
+  });
+
+  [dom.localWhiteName, dom.localBlackName].forEach((inp) => {
+    inp.addEventListener('input', () => {
+      if (activeMode === 'multiplayer' && mpSubMode === 'local') {
+        renderPlayerBars();
+        renderMultiplayerPanels();
+      }
+    });
+  });
+
+  dom.btnLocalStart.addEventListener('click', () => startLocalPassAndPlay(false));
+  dom.btnLocalSwap.addEventListener('click', () => startLocalPassAndPlay(true));
+
+  // Right Rail Multiplayer Scrubber & Actions
+  dom.btnMpFirst.addEventListener('click', () => navigateHistory(0));
+  dom.btnMpPrev.addEventListener('click', () => navigateHistory(game.viewIndex - 1));
+  dom.btnMpNext.addEventListener('click', () => navigateHistory(game.viewIndex + 1));
+  dom.btnMpLast.addEventListener('click', () => navigateHistory(game.history.length));
+  dom.btnMpJumpLatest.addEventListener('click', () => navigateHistory(game.history.length));
+
+  dom.btnMpFlip.addEventListener('click', () => {
+    boardFlipped = !boardFlipped;
+    closePromotionPicker();
+    renderAll();
+  });
+
+  dom.btnMpDraw.addEventListener('click', async () => {
+    if (mpSubMode === 'local') {
+      if (localMatchOver) return;
+      localMatchOver = true;
+      localEndInfo = { outcome: 'draw', reason: 'agreement', resultPgn: '1/2-1/2' };
+      audio.playGameOverNeutral();
+      renderAll();
+      return;
+    }
+    if (!onlineRoom || onlineRoom.status !== 'playing') return;
+    try {
+      const res = await callMpApi({
+        action: 'offerDraw',
+        code: onlineRoom.code,
+        playerName: getDisplayName(),
+      });
+      if (res.ok && res.room) syncOnlineRoomState(res.room);
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  dom.btnMpOfferAccept.addEventListener('click', async () => {
+    if (!onlineRoom) return;
+    try {
+      if (onlineRoom.status === 'playing' && onlineRoom.drawOfferBy) {
+        const res = await callMpApi({
+          action: 'respondDraw',
+          code: onlineRoom.code,
+          playerName: getDisplayName(),
+          accept: true,
+        });
+        if (res.ok && res.room) syncOnlineRoomState(res.room);
+      } else if (onlineRoom.status === 'finished') {
+        const res = await callMpApi({
+          action: 'rematch',
+          code: onlineRoom.code,
+          playerName: getDisplayName(),
+        });
+        if (res.ok && res.room) syncOnlineRoomState(res.room);
+      }
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  dom.btnMpOfferDecline.addEventListener('click', async () => {
+    if (!onlineRoom || onlineRoom.status !== 'playing') return;
+    try {
+      const res = await callMpApi({
+        action: 'respondDraw',
+        code: onlineRoom.code,
+        playerName: getDisplayName(),
+        accept: false,
+      });
+      if (res.ok && res.room) syncOnlineRoomState(res.room);
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  dom.btnMpSecondary.addEventListener('click', async () => {
+    if (mpSubMode === 'local') {
+      if (game.history.length === 0) return;
+      clearTimeout(localAutoFlipTimer);
+      localMatchOver = false;
+      localEndInfo = null;
+      game.goToMove(game.history.length);
+      game.undo();
+      if (dom.localAutoflipCheckbox.checked) {
+        boardFlipped = game.turn === BLACK;
+      }
+      audio.playMove();
+      renderAll();
+      return;
+    }
+    await navigator.clipboard.writeText(generateCurrentPgn());
+    showToast('Match PGN copied to clipboard');
+  });
+
+  dom.btnMpResign.addEventListener('click', async () => {
+    if (mpSubMode === 'local') {
+      if (localMatchOver) {
+        startLocalPassAndPlay(true);
+        return;
+      }
+      const winner = game.turn === WHITE ? 'black' : 'white';
+      localMatchOver = true;
+      localEndInfo = {
+        outcome: winner,
+        reason: 'resignation',
+        resultPgn: winner === 'white' ? '1-0' : '0-1',
+      };
+      audio.playGameOverNeutral();
+      renderAll();
+      return;
+    }
+    if (!onlineRoom) return;
+    try {
+      const action = onlineRoom.status === 'finished' ? 'rematch' : 'resign';
+      const res = await callMpApi({
+        action,
+        code: onlineRoom.code,
+        playerName: getDisplayName(),
+      });
+      if (res.ok && res.room) syncOnlineRoomState(res.room);
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  // ==================== ACADEMY & PUZZLE CONTROLS ====================
   dom.btnLessonShow.addEventListener('click', () => {
     showLessonGuide = true;
     audio.playHint();
@@ -2294,7 +3337,6 @@ function bindUiControls() {
     showToast('Guided Practice started vs Pip with Teacher Coach enabled!');
   });
 
-  // Puzzle Rush Controls
   dom.puzzleModeSelector.addEventListener('click', (e) => {
     const btn = e.target.closest('.seg-btn[data-puzzlemode]');
     if (!btn || btn.dataset.puzzlemode === puzzleSubMode) return;
@@ -2315,7 +3357,7 @@ function bindUiControls() {
     startPuzzleRush(puzzleSubMode);
   });
 
-  // New Game Modal Controls
+  // ==================== MODALS & GLOBAL HOTKEYS ====================
   dom.variantSelector.addEventListener('click', (e) => {
     const btn = e.target.closest('.seg-btn[data-variant]');
     if (!btn) return;
@@ -2380,7 +3422,6 @@ function bindUiControls() {
     });
   });
 
-  // Game Over Modal Controls
   dom.btnGoInspect.addEventListener('click', () => {
     dom.gameoverModal.classList.add('hidden');
   });
@@ -2409,7 +3450,6 @@ function bindUiControls() {
     });
   });
 
-  // FEN / PGN Modal Controls
   dom.btnCloseFenPgn.addEventListener('click', () => dom.fenPgnModal.classList.add('hidden'));
 
   dom.btnCopyFen.addEventListener('click', async () => {
@@ -2448,7 +3488,7 @@ function bindUiControls() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `atelier-chess-lvl${currentLevel.id}-${Date.now()}.pgn`;
+    a.download = `atelier-chess-${Date.now()}.pgn`;
     a.click();
     URL.revokeObjectURL(url);
   });
@@ -2491,9 +3531,9 @@ function bindUiControls() {
       boardFlipped = !boardFlipped;
       closePromotionPicker();
       renderAll();
-    } else if (e.key.toLowerCase() === 'h' && !e.metaKey && !e.ctrlKey) {
+    } else if (e.key.toLowerCase() === 'h' && !e.metaKey && !e.ctrlKey && activeMode === 'play') {
       handleHintRequest();
-    } else if (e.key.toLowerCase() === 'z') {
+    } else if (e.key.toLowerCase() === 'z' && activeMode === 'play') {
       e.preventDefault();
       handleTakeback();
     } else if (e.key.toLowerCase() === 'm' && !e.metaKey && !e.ctrlKey) {
@@ -2507,14 +3547,20 @@ function bindUiControls() {
   });
 }
 
-// Bootstrap Application
+// ==================== BOOTSTRAP ====================
 initBoardGrid();
 applyPreferences();
 bindBoardEvents();
 bindUiControls();
-startNewMatch({
-  levelId: appState.lastLevelId || 2,
-  variant: appState.lastVariant || 'standard',
-  colorPref: 'white',
-  timeKey: appState.lastTimeControl || 'none',
-});
+
+const initialRoomParam = new URLSearchParams(window.location.search).get('room');
+if (initialRoomParam) {
+  switchMode('multiplayer', { joinRoomCode: initialRoomParam });
+} else {
+  startNewMatch({
+    levelId: appState.lastLevelId || 2,
+    variant: appState.lastVariant || 'standard',
+    colorPref: 'white',
+    timeKey: appState.lastTimeControl || 'none',
+  });
+}

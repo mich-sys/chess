@@ -1,8 +1,10 @@
-# Netlify deployment configuration for Atelier Chess
-# Runs the full test suite, then publishes only the static browser app from dist/.
+# Netlify deployment configuration for Atelier Chess (Static App + Online Multiplayer Function)
 [build]
   command = "npm run build"
   publish = "dist"
+
+[functions]
+  directory = "netlify/functions"
 
 [build.environment]
   NODE_VERSION = "22"

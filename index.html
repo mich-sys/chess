@@ -23,7 +23,11 @@
       <nav id="mode-switcher" class="mode-switcher" aria-label="Game modes">
         <button type="button" class="mode-tab active" data-mode="play">
           <span aria-hidden="true">♟</span>
-          <span>Play</span>
+          <span>Solo</span>
+        </button>
+        <button type="button" class="mode-tab" data-mode="multiplayer">
+          <span aria-hidden="true">👥</span>
+          <span>Multiplayer</span>
         </button>
         <button type="button" class="mode-tab" data-mode="learn">
           <span aria-hidden="true">🎓</span>
@@ -191,6 +195,135 @@
             </div>
           </section>
         </div>
+
+        <!-- MULTIPLAYER MODE LEFT -->
+        <div id="left-multiplayer" class="rail-stack hidden">
+          <section class="panel mp-left-panel">
+            <div class="segmented-control" id="mp-submode-switcher">
+              <button type="button" class="seg-btn active" data-mpsub="online">🌐 Online Live</button>
+              <button type="button" class="seg-btn" data-mpsub="local">🤝 Pass &amp; Play</button>
+            </div>
+
+            <!-- Online Lobby (shown when not yet inside a room) -->
+            <div id="mp-online-lobby" class="mp-section-stack">
+              <div class="mp-field">
+                <label class="mp-label" for="mp-player-name">Your Display Name</label>
+                <input id="mp-player-name" type="text" class="text-input" maxlength="22" placeholder="Enter your handle..." />
+              </div>
+
+              <div class="mp-field">
+                <label class="mp-label">Variant &amp; Time Control</label>
+                <div class="segmented-control" id="mp-lobby-variant">
+                  <button type="button" class="seg-btn active" data-mpvar="standard">♔ Standard</button>
+                  <button type="button" class="seg-btn" data-mpvar="chess960">🎲 Chess960</button>
+                </div>
+                <div class="segmented-control" id="mp-lobby-time" style="margin-top:5px">
+                  <button type="button" class="seg-btn" data-mptime="180+2">3+2</button>
+                  <button type="button" class="seg-btn active" data-mptime="300+0">5+0</button>
+                  <button type="button" class="seg-btn" data-mptime="600+5">10+5</button>
+                  <button type="button" class="seg-btn" data-mptime="none">∞</button>
+                </div>
+              </div>
+
+              <button id="btn-mp-quickmatch" type="button" class="btn btn-primary btn-full">
+                ⚡ Find Opponent (Quick Match)
+              </button>
+
+              <div id="mp-queue-status" class="mp-queue-box hidden">
+                <span class="telemetry-dot thinking"></span>
+                <span id="mp-queue-text" class="mp-queue-text">Searching for opponent...</span>
+                <button id="btn-mp-cancel-queue" type="button" class="btn-link">Cancel</button>
+              </div>
+
+              <div class="mp-divider"><span>OR PRIVATE ROOM</span></div>
+
+              <button id="btn-mp-create" type="button" class="btn btn-secondary btn-full">
+                + Create Private Invite Room
+              </button>
+
+              <div class="input-action-row">
+                <input id="mp-join-code-input" type="text" class="text-input mono uppercase-input" maxlength="6" placeholder="6-CHAR CODE" />
+                <button id="btn-mp-join" type="button" class="btn btn-secondary">Join</button>
+              </div>
+            </div>
+
+            <!-- Active Online Room (Waiting, Playing, or Spectating) -->
+            <div id="mp-online-room" class="mp-room-stack hidden">
+              <div class="mp-room-header">
+                <div class="mp-room-badges">
+                  <span id="mp-room-code-pill" class="opening-tag">ROOM ------</span>
+                  <span id="mp-role-badge" class="mp-role-pill">♔ White</span>
+                  <span id="mp-spec-badge" class="mp-spec-pill" title="Live spectators">👁 0</span>
+                </div>
+                <div class="mp-room-btns">
+                  <button id="btn-mp-copy-link" type="button" class="btn btn-ghost btn-xs" title="Copy shareable invite link">🔗 Invite Link</button>
+                  <button id="btn-mp-leave" type="button" class="btn btn-ghost btn-xs">Leave</button>
+                </div>
+              </div>
+
+              <div id="mp-waiting-card" class="mp-waiting-card hidden">
+                <span class="mp-waiting-label">WAITING FOR OPPONENT</span>
+                <strong id="mp-big-code" class="mp-big-code mono">------</strong>
+                <p class="mp-waiting-sub">Send the Invite Link or 6-character code to a friend. Anyone joining after both seats fill watches live!</p>
+              </div>
+
+              <div class="mp-emoji-bar" id="mp-emoji-bar" aria-label="Send emoji reaction">
+                <button type="button" class="emoji-btn" data-emoji="👏" title="Applause">👏</button>
+                <button type="button" class="emoji-btn" data-emoji="🔥" title="Fire move!">🔥</button>
+                <button type="button" class="emoji-btn" data-emoji="🤯" title="Mind blown">🤯</button>
+                <button type="button" class="emoji-btn" data-emoji="🧠" title="Big brain">🧠</button>
+                <button type="button" class="emoji-btn" data-emoji="🤝" title="Good game">🤝</button>
+                <button type="button" class="emoji-btn" data-emoji="😅" title="Phew!">😅</button>
+              </div>
+
+              <div class="mp-chat-box">
+                <div id="mp-chat-feed" class="mp-chat-feed" role="log" aria-label="Room chat"></div>
+                <form id="mp-chat-form" class="mp-chat-form">
+                  <input id="mp-chat-input" type="text" class="text-input" maxlength="160" placeholder="Send a message..." autocomplete="off" />
+                  <button type="submit" class="btn btn-secondary btn-xs">Send</button>
+                </form>
+              </div>
+            </div>
+
+            <!-- Local Pass & Play Panel -->
+            <div id="mp-local-panel" class="mp-section-stack hidden">
+              <div class="mp-field">
+                <label class="mp-label" for="local-white-name">♔ White Player</label>
+                <input id="local-white-name" type="text" class="text-input" maxlength="20" value="Player 1" />
+              </div>
+              <div class="mp-field">
+                <label class="mp-label" for="local-black-name">♚ Black Player</label>
+                <input id="local-black-name" type="text" class="text-input" maxlength="20" value="Player 2" />
+              </div>
+
+              <div class="mp-field">
+                <label class="mp-label">Variant &amp; Clocks</label>
+                <div class="segmented-control" id="local-variant-selector">
+                  <button type="button" class="seg-btn active" data-locvar="standard">♔ Standard</button>
+                  <button type="button" class="seg-btn" data-locvar="chess960">🎲 Chess960</button>
+                </div>
+                <div class="segmented-control" id="local-time-selector" style="margin-top:5px">
+                  <button type="button" class="seg-btn active" data-loctime="none">∞</button>
+                  <button type="button" class="seg-btn" data-loctime="180+2">3+2</button>
+                  <button type="button" class="seg-btn" data-loctime="300+0">5+0</button>
+                  <button type="button" class="seg-btn" data-loctime="600+5">10+5</button>
+                </div>
+              </div>
+
+              <label class="checkbox-card">
+                <input id="local-autoflip-checkbox" type="checkbox" checked />
+                <span><strong>Auto-flip board</strong> after each turn</span>
+              </label>
+
+              <button id="btn-local-start" type="button" class="btn btn-primary btn-full">
+                🤝 Start New Pass &amp; Play
+              </button>
+              <button id="btn-local-swap" type="button" class="btn btn-secondary btn-full">
+                🔄 Swap Colors &amp; Rematch
+              </button>
+            </div>
+          </section>
+        </div>
       </aside>
 
       <!-- ==================== CENTER STAGE ==================== -->
@@ -239,6 +372,9 @@
 
               <!-- Floating Promotion Picker -->
               <div id="promo-popover" class="promo-popover hidden" role="dialog" aria-label="Choose promotion piece"></div>
+
+              <!-- Floating Emoji Reaction Layer -->
+              <div id="reaction-floats" class="reaction-floats" aria-hidden="true"></div>
             </div>
           </div>
 
@@ -397,6 +533,66 @@
             </button>
             <button id="btn-puzzle-restart" type="button" class="btn btn-primary btn-full">
               ⚡ Start Fresh Rush
+            </button>
+          </div>
+        </section>
+
+        <!-- MULTIPLAYER MODE RIGHT -->
+        <section id="right-multiplayer" class="panel moves-panel hidden">
+          <div id="mp-status-banner" class="status-banner">
+            <span id="mp-status-indicator" class="status-indicator white"></span>
+            <span id="mp-status-text" class="status-text">Choose Online Live or Pass &amp; Play</span>
+          </div>
+
+          <!-- Incoming Draw / Rematch Offer Callout -->
+          <div id="mp-offer-banner" class="mp-offer-banner hidden">
+            <span id="mp-offer-text" class="mp-offer-text">Opponent offered a draw</span>
+            <div id="mp-offer-actions" class="mp-offer-actions">
+              <button id="btn-mp-offer-accept" type="button" class="btn btn-primary btn-xs">Accept</button>
+              <button id="btn-mp-offer-decline" type="button" class="btn btn-ghost btn-xs">Decline</button>
+            </div>
+          </div>
+
+          <div id="mp-history-notice" class="history-notice hidden">
+            <span>Inspecting earlier move</span>
+            <button id="btn-mp-jump-latest" type="button" class="btn-link">Return to live</button>
+          </div>
+
+          <div class="move-list-header">
+            <span>#</span>
+            <span>White</span>
+            <span>Black</span>
+          </div>
+
+          <div id="mp-move-list" class="move-list" role="log" aria-label="Multiplayer move history">
+            <div class="empty-moves">
+              Create or join a room, click Quick Match, or start a local Pass &amp; Play game.
+            </div>
+          </div>
+
+          <div class="scrubber-bar" role="group" aria-label="Multiplayer history navigation">
+            <button id="btn-mp-first" type="button" class="btn btn-control" title="First Position">⏮</button>
+            <button id="btn-mp-prev" type="button" class="btn btn-control" title="Previous Move">◀</button>
+            <button id="btn-mp-next" type="button" class="btn btn-control" title="Next Move">▶</button>
+            <button id="btn-mp-last" type="button" class="btn btn-control" title="Latest Position">⏭</button>
+          </div>
+
+          <div class="action-grid">
+            <button id="btn-mp-draw" type="button" class="btn btn-secondary">
+              <span aria-hidden="true">🤝</span>
+              <span id="mp-draw-label">Offer Draw</span>
+            </button>
+            <button id="btn-mp-secondary" type="button" class="btn btn-secondary">
+              <span id="mp-sec-icon" aria-hidden="true">📋</span>
+              <span id="mp-sec-label">Copy PGN</span>
+            </button>
+            <button id="btn-mp-flip" type="button" class="btn btn-secondary">
+              <span aria-hidden="true">⇅</span>
+              <span>Flip</span>
+            </button>
+            <button id="btn-mp-resign" type="button" class="btn btn-secondary btn-danger-subtle">
+              <span id="mp-resign-icon" aria-hidden="true">🏳</span>
+              <span id="mp-resign-label">Resign</span>
             </button>
           </div>
         </section>
