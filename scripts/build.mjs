@@ -10,10 +10,12 @@ const CLIENT_PATHS = [
   'index.html',
   'styles',
   'src/main.js',
+  'src/suite.js',
   'src/engine',
   'src/ai',
   'src/modes',
   'src/ui',
+  'src/monopoly',
 ];
 
 await fs.rm(dist, { recursive: true, force: true });

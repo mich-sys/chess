@@ -1,22 +1,158 @@
 <!DOCTYPE html>
-<html lang="en" data-board-theme="walnut" data-app-mode="play">
+<html lang="en" data-board-theme="walnut" data-app-mode="play" data-active-game="hub">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Atelier Chess — Championship, Teacher Academy &amp; Puzzle Rush Suite</title>
+  <title>Atelier Games — Chess &amp; Monopoly Suite</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 45 45'%3E%3Crect width='45' height='45' rx='10' fill='%23161920'/%3E%3Cpath d='M22.5 8v5M20 10h5M13 35h19v-3.5c0-4 5-7.5 3-12-2.5-5-9.5-3-12.5 3-3-6-10-8-12.5-3-2 4.5 3 8 3 12V35z' fill='%23d8ad5b' stroke='%23161920' stroke-width='1.5'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./styles/main.css" />
+  <link rel="stylesheet" href="./styles/monopoly.css" />
 </head>
 <body>
+  <!-- ==================== GAME HUB LANDING ==================== -->
+  <section id="game-hub" class="game-hub" aria-label="Atelier Games Hub">
+    <div class="hub-topbar">
+      <div class="hub-brand">
+        <span class="hub-brand-diamond" aria-hidden="true">◆</span>
+        <span class="hub-brand-name">ATELIER GAMES</span>
+      </div>
+      <div class="hub-meta-strip">
+        <span>Online Rooms</span>
+        <span class="hub-dot-sep">·</span>
+        <span>No Sign-Up</span>
+        <span class="hub-dot-sep">·</span>
+        <span>Instant Switch</span>
+      </div>
+    </div>
+
+    <div class="hub-header">
+      <div class="hub-eyebrow">
+        <span class="hub-live-dot" aria-hidden="true"></span>
+        <span>LIVE · ONLINE MULTIPLAYER &amp; SMART AI</span>
+      </div>
+      <h1 class="hub-title">Two Classics. <span class="hub-title-accent">One Salon.</span></h1>
+      <p class="hub-subtitle">
+        Play championship Chess or classic Monopoly solo, pass-and-play, or in private online rooms — both tables stay live.
+      </p>
+    </div>
+
+    <div class="hub-grid">
+      <!-- Atelier Chess Card -->
+      <article class="hub-card hub-card-chess">
+        <div class="hub-artwork hub-art-chess" aria-hidden="true">
+          <div class="art-chess-grid">
+            <span class="art-sq light"></span>
+            <span class="art-sq dark"></span>
+            <span class="art-sq light highlight">♞</span>
+            <span class="art-sq dark"></span>
+            <span class="art-sq dark"></span>
+            <span class="art-sq light">♕</span>
+            <span class="art-sq dark"></span>
+            <span class="art-sq light"></span>
+            <span class="art-sq light"></span>
+            <span class="art-sq dark highlight"></span>
+            <span class="art-sq light"></span>
+            <span class="art-sq dark">♔</span>
+          </div>
+          <div class="art-badge-corner">FIDE · 960</div>
+        </div>
+
+        <div class="hub-card-top">
+          <div class="hub-card-title-row">
+            <div class="hub-crest hub-crest-chess" aria-hidden="true">♞</div>
+            <h2>Atelier Chess</h2>
+          </div>
+          <span id="hub-chess-status" class="hub-card-status">Ready</span>
+        </div>
+
+        <p>
+          FIDE &amp; Chess960 championship suite with 6 AI levels, Online &amp; Pass-and-Play Multiplayer, Teacher Academy, and Puzzle Rush.
+        </p>
+
+        <div class="hub-features">
+          <span class="hub-pill">6 AI Tiers</span>
+          <span class="hub-pill">Chess960</span>
+          <span class="hub-pill">Online &amp; Pass-and-Play</span>
+          <span class="hub-pill">Teacher &amp; Puzzles</span>
+        </div>
+
+        <div class="hub-card-actions">
+          <button id="btn-hub-chess-online" type="button" class="btn btn-secondary">🌐 Online</button>
+          <button id="btn-hub-play-chess" type="button" class="btn btn-primary">Play Chess →</button>
+        </div>
+      </article>
+
+      <!-- Atelier Monopoly Card -->
+      <article class="hub-card hub-card-monopoly">
+        <div class="hub-artwork hub-art-monopoly" aria-hidden="true">
+          <div class="art-mono-strip">
+            <div class="art-prop-card"><span class="art-prop-bar" style="background:#e87d24"></span><span>NY Ave</span></div>
+            <div class="art-prop-card"><span class="art-prop-bar" style="background:#d9363e"></span><span>Illinois</span></div>
+            <div class="art-prop-card featured"><span class="art-prop-bar" style="background:#2b59c3"></span><span>Boardwalk</span></div>
+            <div class="art-prop-card go-corner"><span>🏁</span><span>GO</span></div>
+          </div>
+          <div class="art-dice-pair">
+            <span class="art-die">6</span>
+            <span class="art-die">4</span>
+            <span class="art-token-chip">🎩</span>
+          </div>
+          <div class="art-badge-corner">40-SPACE</div>
+        </div>
+
+        <div class="hub-card-top">
+          <div class="hub-card-title-row">
+            <div class="hub-crest hub-crest-monopoly" aria-hidden="true">🎩</div>
+            <h2>Atelier Monopoly</h2>
+          </div>
+          <span id="hub-monopoly-status" class="hub-card-status">New Table</span>
+        </div>
+
+        <p>
+          Classic 40-space board with custom characters &amp; colors, smart AI rivals, live property auctions, trading, houses &amp; hotels, and online rooms.
+        </p>
+
+        <div class="hub-features">
+          <span class="hub-pill">2–4 Players</span>
+          <span class="hub-pill">Online Rooms</span>
+          <span class="hub-pill">Auctions &amp; Trading</span>
+          <span class="hub-pill">Houses &amp; AI</span>
+        </div>
+
+        <div class="hub-card-actions">
+          <button id="btn-hub-new-monopoly" type="button" class="btn btn-secondary hidden">New Setup</button>
+          <button id="btn-hub-monopoly-online" type="button" class="btn btn-secondary">🌐 Online</button>
+          <button id="btn-hub-play-monopoly" type="button" class="btn btn-primary">Play Monopoly →</button>
+        </div>
+      </article>
+    </div>
+
+    <div class="hub-highlights" aria-label="Suite highlights">
+      <div class="hub-highlight-item">🌐 Private Invite Links</div>
+      <span class="hub-dot-sep">·</span>
+      <div class="hub-highlight-item">⚡ Live Table Switching</div>
+      <span class="hub-dot-sep">·</span>
+      <div class="hub-highlight-item">🎨 Custom Tokens &amp; Rules</div>
+    </div>
+  </section>
+
+  <!-- ==================== ATELIER CHESS SHELL ==================== -->
+  <div id="chess-shell" class="game-shell">
   <div class="app-shell">
     <!-- Top Header -->
     <header class="topbar">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">♞</div>
-        <div class="brand-copy">
-          <span class="brand-title">ATELIER CHESS</span>
-          <span class="brand-subtitle hide-md">FIDE · Chess960 · Academy · Puzzle Rush</span>
+      <div class="brand-group">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">♞</div>
+          <div class="brand-copy">
+            <span class="brand-title">ATELIER CHESS</span>
+            <span class="brand-subtitle hide-md">FIDE · Chess960 · Academy · Puzzle Rush</span>
+          </div>
         </div>
+        <nav id="chess-game-switcher" class="suite-switcher" aria-label="Switch game">
+          <button type="button" class="suite-tab" data-target-game="hub" title="Back to Game Hub">Hub</button>
+          <button type="button" class="suite-tab active" data-target-game="chess">♟ Chess</button>
+          <button type="button" class="suite-tab" data-target-game="monopoly">🎩 Monopoly</button>
+        </nav>
       </div>
 
       <!-- Central Mode Switcher -->
@@ -772,7 +908,442 @@
 
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  </div><!-- /#chess-shell -->
+
+  <!-- ==================== ATELIER MONOPOLY SHELL ==================== -->
+  <div id="monopoly-shell" class="game-shell monopoly-shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand">
+          <div class="brand-mark mono-brand-mark" aria-hidden="true">🎩</div>
+          <div class="brand-copy">
+            <span class="brand-title">ATELIER MONOPOLY</span>
+            <span class="brand-subtitle hide-md">Classic 40-Space · Auctions · Trading · AI</span>
+          </div>
+        </div>
+        <nav id="mono-game-switcher" class="suite-switcher" aria-label="Switch game">
+          <button type="button" class="suite-tab" data-target-game="hub" title="Back to Game Hub">Hub</button>
+          <button type="button" class="suite-tab" data-target-game="chess">♟ Chess</button>
+          <button type="button" class="suite-tab active" data-target-game="monopoly">🎩 Monopoly</button>
+        </nav>
+      </div>
+
+      <div class="mono-status-pill">
+        <span class="mono-status-dot"></span>
+        <span id="mono-turn-pill">Turn 1 · Your Move</span>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="mono-speed-control" class="speed-control" role="group" aria-label="Animation speed">
+          <button type="button" class="speed-btn active" data-speed="1" title="Normal speed">1×</button>
+          <button type="button" class="speed-btn" data-speed="2" title="Fast speed">2×</button>
+          <button type="button" class="speed-btn" data-speed="4" title="Instant AI">⚡</button>
+        </div>
+
+        <button id="btn-mono-sound" type="button" class="btn btn-ghost btn-icon-label" title="Toggle Sound (M)">
+          <span id="mono-sound-icon" aria-hidden="true">🔊</span>
+        </button>
+
+        <button id="btn-mono-trade" type="button" class="btn btn-secondary">
+          🤝 Trade
+        </button>
+
+        <button id="btn-mono-online" type="button" class="btn btn-secondary" title="Create or Join Online Room">
+          🌐 Online
+        </button>
+
+        <button id="btn-mono-new-game" type="button" class="btn btn-primary">
+          + New Game
+        </button>
+      </div>
+    </header>
+
+    <main class="mono-workspace">
+      <!-- Left Rail: Players & Bank -->
+      <aside class="mono-rail">
+        <section class="panel" aria-label="Players">
+          <div class="panel-header">
+            <h3 class="panel-title">PLAYERS</h3>
+            <span id="mono-alive-badge" class="panel-meta">3 Active</span>
+          </div>
+          <div id="mono-player-list" class="mono-player-list"></div>
+        </section>
+
+        <section class="panel" aria-label="Bank Supply">
+          <div class="panel-header">
+            <h3 class="panel-title">BANK SUPPLY</h3>
+          </div>
+          <div class="mono-bank-panel">
+            <span>🏠 Houses: <strong id="mono-bank-houses">32</strong></span>
+            <span>🏨 Hotels: <strong id="mono-bank-hotels">12</strong></span>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="mono-quick-actions">
+            <button id="btn-mono-open-trade" type="button" class="btn btn-secondary btn-xs">🤝 Trade</button>
+            <button id="btn-mono-rules-info" type="button" class="btn btn-ghost btn-xs">📜 Rules</button>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Center: 11x11 Board -->
+      <section class="mono-board-stage" aria-label="Monopoly Board">
+        <div id="mono-board" class="mono-board">
+          <!-- Center Console inside Grid (2/11 x 2/11) -->
+          <div class="mono-center">
+            <div class="center-decks-row">
+              <div class="deck-card chest">COMMUNITY CHEST</div>
+              <div id="mono-jackpot-pill" class="jackpot-pill hidden">Free Parking: $0</div>
+              <div class="deck-card chance">CHANCE</div>
+            </div>
+
+            <div class="center-stage-core">
+              <div id="mono-center-banner" class="center-turn-banner">Ready to Roll</div>
+
+              <div id="mono-dice-tray" class="dice-tray" aria-label="Dice">
+                <div id="mono-die-1" class="die-face">1</div>
+                <div id="mono-die-2" class="die-face">1</div>
+              </div>
+
+              <p id="mono-center-prompt" class="center-prompt-text">
+                Roll the dice to begin your turn.
+              </p>
+
+              <div id="mono-center-actions" class="center-actions"></div>
+
+              <div id="mono-card-banner" class="card-reveal-banner hidden">
+                <span id="mono-card-deck" class="card-reveal-title">CHANCE</span>
+                <span id="mono-card-text"></span>
+              </div>
+            </div>
+
+            <div class="mono-bank-panel" style="width:100%; opacity:0.8">
+              <span>Click any space to inspect Title Deed</span>
+              <span id="mono-rules-tag" class="mono">Classic Rules</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Rail: Properties, Log & Room Chat -->
+      <aside class="mono-rail">
+        <section class="panel mono-right-panel">
+          <div id="mono-right-tabs" class="mono-tabs" role="tablist">
+            <button id="tab-mono-props" type="button" class="mono-tab-btn active" data-monotab="props">Properties</button>
+            <button id="tab-mono-log" type="button" class="mono-tab-btn" data-monotab="log">Activity Log</button>
+            <button id="tab-mono-chat" type="button" class="mono-tab-btn hidden" data-monotab="chat">Chat</button>
+          </div>
+
+          <div id="mono-portfolio-view" class="mono-scroll-body"></div>
+          <div id="mono-log-view" class="mono-scroll-body hidden" role="log"></div>
+          <div id="mono-chat-view" class="mono-chat-view hidden">
+            <div id="mono-chat-feed" class="mono-scroll-body mono-chat-feed" role="log"></div>
+            <form id="mono-chat-form" class="mp-chat-form">
+              <input id="mono-chat-input" type="text" class="text-input" maxlength="200" placeholder="Say something..." />
+              <button id="btn-mono-chat-send" type="submit" class="btn btn-primary btn-xs">Send</button>
+            </form>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Monopoly Setup Modal -->
+  <div id="mono-setup-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mono-setup-title">
+    <div class="modal-card modal-lg setup-modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="mono-setup-title" class="modal-title">New Monopoly Game</h2>
+          <p class="modal-subtitle">Choose your character, color, AI rivals, and house rules</p>
+        </div>
+        <button id="btn-mono-close-setup" type="button" class="btn-close" aria-label="Close">✕</button>
+      </div>
+
+      <div class="modal-body setup-modal-body">
+        <!-- Mode Toggle: Local / AI vs Online Room -->
+        <div class="form-section">
+          <div id="mono-setup-mode-btns" class="segmented-control">
+            <button type="button" class="seg-btn active" data-setmode="local">🎲 Local / vs AI</button>
+            <button type="button" class="seg-btn" data-setmode="online">🌐 Online Room</button>
+          </div>
+        </div>
+
+        <!-- Your Seat -->
+        <div class="form-section setup-you-card">
+          <div class="setup-you-head">
+            <div id="setup-you-preview" class="setup-you-preview" aria-hidden="true">🎩</div>
+            <div class="setup-you-name-wrap">
+              <label class="section-label" for="setup-you-name">Your Seat &amp; Name</label>
+              <input id="setup-you-name" type="text" class="text-input" value="You" maxlength="18" placeholder="Your name" />
+            </div>
+          </div>
+
+          <div class="setup-pickers-grid">
+            <div>
+              <span class="section-label">Choose Character</span>
+              <div id="setup-you-tokens" class="token-picker-grid" role="group" aria-label="Choose character token"></div>
+            </div>
+            <div>
+              <span class="section-label">Choose Color</span>
+              <div id="setup-you-colors" class="color-picker-grid" role="group" aria-label="Choose player color"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LOCAL / AI PANE -->
+        <div id="mono-setup-local-pane" class="setup-mode-pane">
+          <div class="form-section">
+            <div class="label-row">
+              <label class="section-label">Opponents</label>
+              <div id="mono-ai-count-btns" class="segmented-control setup-count-seg">
+                <button type="button" class="seg-btn" data-aicount="1">1 AI</button>
+                <button type="button" class="seg-btn active" data-aicount="2">2 AIs</button>
+                <button type="button" class="seg-btn" data-aicount="3">3 AIs</button>
+              </div>
+            </div>
+            <div id="mono-setup-opponents" class="setup-player-rows"></div>
+          </div>
+        </div>
+
+        <!-- ONLINE MULTIPLAYER PANE -->
+        <div id="mono-setup-online-pane" class="setup-mode-pane hidden">
+          <!-- Entry: Create or Join -->
+          <div id="mono-online-entry" class="online-entry-grid">
+            <div class="online-card">
+              <span class="section-label">Host a Private Room</span>
+              <div class="online-create-row">
+                <select id="mono-online-max-players" class="select-input" aria-label="Max players">
+                  <option value="2">2 Seats</option>
+                  <option value="3">3 Seats</option>
+                  <option value="4" selected>4 Seats</option>
+                </select>
+                <button id="btn-mono-create-room" type="button" class="btn btn-primary">Create Room</button>
+              </div>
+            </div>
+
+            <div class="online-card">
+              <span class="section-label">Join by Room Code</span>
+              <div class="online-join-row">
+                <input id="mono-join-code-input" type="text" class="text-input mono" maxlength="6" placeholder="ABCDEF" />
+                <button id="btn-mono-join-room" type="button" class="btn btn-secondary">Join</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Active Lobby -->
+          <div id="mono-online-lobby" class="online-lobby-box hidden">
+            <div class="lobby-header-row">
+              <div>
+                <span class="section-label">Room Code</span>
+                <div id="mono-lobby-code" class="lobby-code-badge mono">------</div>
+              </div>
+              <div class="lobby-header-actions">
+                <button id="btn-mono-copy-invite" type="button" class="btn btn-secondary btn-xs">📋 Copy Invite Link</button>
+                <button id="btn-mono-leave-room" type="button" class="btn btn-ghost btn-xs btn-danger-subtle">Leave Room</button>
+              </div>
+            </div>
+
+            <div class="form-section">
+              <span class="section-label">Seated Players</span>
+              <div id="mono-lobby-seats" class="lobby-seat-list"></div>
+            </div>
+
+            <div id="mono-lobby-host-controls" class="lobby-host-bar hidden">
+              <div class="lobby-ai-adder">
+                <select id="mono-lobby-ai-tier" class="select-input" aria-label="AI bot difficulty">
+                  <option value="casual">AI · Casual</option>
+                  <option value="savvy" selected>AI · Savvy</option>
+                  <option value="tycoon">AI · Tycoon</option>
+                </select>
+                <button id="btn-mono-lobby-add-ai" type="button" class="btn btn-secondary btn-sm">+ Add AI Seat</button>
+              </div>
+              <button id="btn-mono-lobby-start" type="button" class="btn btn-primary">Start Online Match</button>
+            </div>
+
+            <p id="mono-lobby-wait-msg" class="modal-subtitle hidden">
+              Waiting for host to start the match...
+            </p>
+          </div>
+
+          <p id="mono-online-error" class="input-error hidden"></p>
+        </div>
+
+        <!-- House Rules -->
+        <div id="mono-setup-rules-section" class="form-section">
+          <label class="section-label">House Rules</label>
+          <div class="rules-toggles">
+            <label class="rule-check">
+              <input id="rule-auctions" type="checkbox" checked />
+              <span>Official Auctions (declined properties go up for auction)</span>
+            </label>
+            <label class="rule-check">
+              <input id="rule-freeparking" type="checkbox" />
+              <span>Free Parking Jackpot (taxes &amp; fines go into the center pot)</span>
+            </label>
+            <label class="rule-check">
+              <input id="rule-doublego" type="checkbox" />
+              <span>Double GO Bonus (collect $400 when landing directly on GO)</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btn-mono-cancel-setup" type="button" class="btn btn-ghost">Cancel</button>
+        <button id="btn-mono-start-game" type="button" class="btn btn-primary btn-lg">Start Monopoly</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Deed Inspector Modal -->
+  <div id="mono-deed-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mono-deed-title">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <div>
+          <h2 id="mono-deed-title" class="modal-title">Title Deed</h2>
+          <p id="mono-deed-owner" class="modal-subtitle">Unowned</p>
+        </div>
+        <button id="btn-mono-close-deed" type="button" class="btn-close" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="mono-deed-content" class="deed-card-preview"></div>
+      </div>
+      <div id="mono-deed-footer" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- Live Auction Modal -->
+  <div id="mono-auction-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mono-auction-title">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <div>
+          <h2 id="mono-auction-title" class="modal-title">Property Auction</h2>
+          <p id="mono-auction-subtitle" class="modal-subtitle">Highest bidder takes the deed</p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div id="mono-auction-deed" class="deed-card-preview"></div>
+        <div class="auction-bid-box">
+          <div class="auction-high">
+            <span>Current Highest Bid</span>
+            <strong id="mono-auction-high-val" class="mono">$0</strong>
+          </div>
+          <div id="mono-auction-leader" class="modal-subtitle">No bids yet</div>
+          <div id="mono-auction-turn" class="center-turn-banner">Waiting for bidder</div>
+          <div id="mono-auction-controls" class="auction-bid-buttons"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Trade Builder Modal -->
+  <div id="mono-trade-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mono-trade-title">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="mono-trade-title" class="modal-title">Propose Trade</h2>
+          <p class="modal-subtitle">Exchange unimproved properties, cash, and Get Out of Jail Free cards</p>
+        </div>
+        <button id="btn-mono-close-trade" type="button" class="btn-close" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-section">
+          <label class="section-label" for="mono-trade-partner">Trade Partner</label>
+          <select id="mono-trade-partner" class="select-input"></select>
+        </div>
+
+        <div class="trade-columns">
+          <div class="trade-col">
+            <strong id="mono-trade-from-label">You Offer</strong>
+            <label class="section-label" for="mono-trade-give-cash">Cash ($)</label>
+            <input id="mono-trade-give-cash" type="number" min="0" value="0" class="text-input mono" />
+            <label class="section-label">Properties</label>
+            <div id="mono-trade-give-props" class="trade-prop-list"></div>
+            <label class="rule-check">
+              <input id="mono-trade-give-jail" type="checkbox" />
+              <span>Include Get Out of Jail Free Card</span>
+            </label>
+          </div>
+
+          <div class="trade-col">
+            <strong id="mono-trade-to-label">You Request</strong>
+            <label class="section-label" for="mono-trade-get-cash">Cash ($)</label>
+            <input id="mono-trade-get-cash" type="number" min="0" value="0" class="text-input mono" />
+            <label class="section-label">Properties</label>
+            <div id="mono-trade-get-props" class="trade-prop-list"></div>
+            <label class="rule-check">
+              <input id="mono-trade-get-jail" type="checkbox" />
+              <span>Request Get Out of Jail Free Card</span>
+            </label>
+          </div>
+        </div>
+        <p id="mono-trade-feedback" class="input-error hidden"></p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-mono-cancel-trade" type="button" class="btn btn-ghost">Cancel</button>
+        <button id="btn-mono-submit-trade" type="button" class="btn btn-primary">Send Trade Offer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Incoming Trade Offer Modal (Online & Pass-and-Play Human Trades) -->
+  <div id="mono-incoming-trade-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mono-inc-trade-title">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <div>
+          <h2 id="mono-inc-trade-title" class="modal-title">Incoming Trade Offer</h2>
+          <p class="modal-subtitle">Review the terms before accepting or declining</p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div id="mono-inc-trade-summary" class="inc-trade-summary"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-mono-decline-trade" type="button" class="btn btn-danger-subtle">Decline</button>
+        <button id="btn-mono-accept-trade" type="button" class="btn btn-primary">Accept Trade</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Monopoly Victory Modal -->
+  <div id="mono-gameover-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mono-go-title">
+    <div class="modal-card modal-md">
+      <div class="gameover-hero">
+        <div id="mono-go-icon" class="gameover-crest">🏆</div>
+        <h2 id="mono-go-title" class="gameover-title">Tycoon Victory!</h2>
+        <p id="mono-go-subtitle" class="gameover-subtitle"></p>
+      </div>
+      <div class="gameover-stats gameover-stats-four">
+        <div class="stat-box">
+          <span class="stat-label">Final Cash</span>
+          <strong id="mono-go-cash" class="stat-value">$0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Net Worth</span>
+          <strong id="mono-go-worth" class="stat-value">$0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Properties</span>
+          <strong id="mono-go-props" class="stat-value">0</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Turns</span>
+          <strong id="mono-go-turns" class="stat-value">0</strong>
+        </div>
+      </div>
+      <div class="modal-footer gameover-actions">
+        <button id="btn-mono-go-inspect" type="button" class="btn btn-ghost">Inspect Board</button>
+        <button id="btn-mono-go-new" type="button" class="btn btn-primary">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Monopoly Toast -->
+  <div id="mono-toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script type="module" src="./src/main.js"></script>
+  <script type="module" src="./src/monopoly/ui.js"></script>
+  <script type="module" src="./src/suite.js"></script>
 </body>
 </html>

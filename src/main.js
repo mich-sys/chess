@@ -3500,6 +3500,7 @@ function bindUiControls() {
   });
 
   window.addEventListener('keydown', (e) => {
+    if (document.documentElement.dataset.activeGame !== 'chess') return;
     if (e.target.matches('input, textarea')) return;
 
     if (e.key === 'Escape') {
