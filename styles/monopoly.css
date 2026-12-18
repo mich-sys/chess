@@ -1823,26 +1823,402 @@ html[data-active-game="monopoly"] #monopoly-shell {
 }
 
 @media (max-width: 900px) {
+  html, body {
+    height: auto;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
+  .game-shell {
+    height: auto;
+    min-height: 100dvh;
+    overflow-x: hidden;
+  }
+
   .hub-grid {
     grid-template-columns: 1fr;
+    max-width: 520px;
   }
+
+  /* Monopoly Mobile Shell & Stack */
   .monopoly-shell {
     height: auto;
     min-height: 100dvh;
-    overflow-y: auto;
+    overflow-y: visible;
   }
+
+  #monopoly-shell .topbar {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  #monopoly-shell .brand-copy {
+    display: none;
+  }
+
+  #monopoly-shell .mono-status-pill {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    padding: 4px 10px;
+    font-size: 11.5px;
+  }
+
+  #monopoly-shell .topbar-actions {
+    flex-wrap: wrap;
+    gap: 4px;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  #monopoly-shell .topbar-actions .btn {
+    height: 29px;
+    padding: 0 7px;
+    font-size: 11px;
+  }
+
   .mono-workspace {
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 8px 10px 24px;
+    overflow-x: hidden;
   }
+
+  .mono-board-stage {
+    order: 1;
+    width: 100%;
+  }
+
+  .mono-rail {
+    overflow: visible;
+  }
+
+  .mono-workspace > aside.mono-rail:first-of-type {
+    order: 2;
+  }
+
+  .mono-workspace > aside.mono-rail:last-of-type {
+    order: 3;
+  }
+
+  .mono-player-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .mono-player-card {
+    padding: 8px 9px;
+    gap: 6px;
+  }
+
+  .mono-right-panel {
+    min-height: 290px;
+    max-height: 440px;
+  }
+
   .mono-board {
-    width: min(94vw, 600px);
+    width: min(calc(100vw - 20px), 540px);
     max-height: none;
   }
+
+  /* Chess Mobile Topbar & Board */
+  #chess-shell .topbar {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  #chess-shell .brand-copy {
+    display: none;
+  }
+
+  #chess-shell .topbar-actions {
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-left: auto;
+  }
+
+  #chess-shell .mode-switcher {
+    order: 3;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+  }
+
+  #chess-shell .mode-tab {
+    justify-content: center;
+    padding: 0 4px;
+    font-size: 11px;
+    height: 28px;
+  }
+
+  #chess-shell .board-stage {
+    width: 100%;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  /* Modals */
   .trade-columns,
   .setup-pickers-grid,
-  .setup-player-row,
   .online-entry-grid,
   .inc-trade-summary {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .modal-backdrop {
+    padding: 8px;
+  }
+
+  .modal-header {
+    padding: 12px 14px 10px;
+  }
+
+  .modal-body {
+    padding: 12px 14px;
+    overflow-y: auto;
+  }
+
+  .modal-footer {
+    padding: 10px 14px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .setup-player-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .token-picker-grid {
+    gap: 5px;
+  }
+
+  .token-choice {
+    padding: 5px 2px;
+    font-size: 10px;
+  }
+
+  .color-choice {
+    height: 32px;
+  }
+
+  .online-create-row,
+  .online-join-row {
+    flex-wrap: wrap;
+  }
+
+  /* Hub Mobile Polish */
+  .game-hub {
+    justify-content: flex-start;
+    padding: 14px 14px 28px;
+    gap: 14px;
+  }
+
+  .hub-topbar {
+    padding-bottom: 8px;
+  }
+
+  .hub-meta-strip {
+    display: none;
+  }
+
+  .hub-title {
+    font-size: clamp(24px, 7.2vw, 32px);
+  }
+
+  .hub-subtitle {
+    font-size: 13px;
+  }
+
+  .hub-card {
+    padding: 15px;
+    gap: 11px;
+  }
+
+  .hub-artwork {
+    height: 102px;
+  }
+
+  .art-chess-grid {
+    grid-template-columns: repeat(4, 28px);
+    grid-template-rows: repeat(3, 25px);
+  }
+
+  .art-sq {
+    font-size: 15px;
+  }
+
+  .art-prop-card {
+    width: 45px;
+    height: 58px;
+    font-size: 7px;
+  }
+
+  .art-die {
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+  }
+
+  .art-token-chip {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+  }
+
+  .hub-card-actions {
+    flex-wrap: wrap;
+  }
+
+  .hub-card-actions .btn-primary {
+    flex: 1 1 100%;
+    order: -1;
+    min-height: 40px;
+  }
+
+  /* Phone-Sized 11x11 Monopoly Board & Center Console */
+  .mono-board {
+    width: min(100%, 440px);
+    height: auto;
+    aspect-ratio: 1 / 1;
+    padding: 3px;
+    gap: 1px;
+    border-radius: 10px;
+  }
+
+  .mono-tile {
+    padding: 1px;
+    border-radius: 2px;
+  }
+
+  .tile-price {
+    display: none;
+  }
+
+  .tile-name {
+    font-size: clamp(5.5px, 1.6vw, 7.5px);
+    line-height: 1.02;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tile-icon {
+    font-size: clamp(8px, 2.5vw, 12px);
+  }
+
+  .corner-tile .tile-icon {
+    font-size: 13px;
+    margin-bottom: 1px;
+  }
+
+  .corner-tile .tile-name {
+    font-size: 7px;
+  }
+
+  .board-token {
+    width: 14px;
+    height: 14px;
+    font-size: 8.5px;
+    border-width: 1.5px;
+  }
+
+  .house-pip {
+    width: 4px;
+    height: 4px;
+  }
+
+  .hotel-pip {
+    width: 7px;
+    height: 4px;
+  }
+
+  .mono-center {
+    padding: 6px;
+    gap: 4px;
+    justify-content: center;
+  }
+
+  .center-decks-row .deck-card,
+  .mono-center > .mono-bank-panel {
+    display: none;
+  }
+
+  .center-decks-row {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+
+  .center-stage-core {
+    gap: 5px;
+  }
+
+  .center-turn-banner {
+    font-size: 10.5px;
+    padding: 3px 8px;
+    gap: 5px;
+  }
+
+  .dice-tray {
+    gap: 8px;
+    padding: 2px 0;
+  }
+
+  .die-face {
+    width: 32px;
+    height: 32px;
+    font-size: 16px;
+    border-radius: 7px;
+  }
+
+  .center-prompt-text {
+    font-size: 10.5px;
+    line-height: 1.25;
+    min-height: 0;
+  }
+
+  .center-actions {
+    gap: 5px;
+  }
+
+  .center-actions .btn {
+    height: 28px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+
+  .card-reveal-banner {
+    font-size: 10px;
+    padding: 4px 6px;
+    line-height: 1.25;
+  }
+
+  /* Chess Phone Adjustments (leave room for 24px Eval Bar + gap inside .board-stage) */
+  :root {
+    --board-size: min(calc(100vw - 74px), 400px);
+  }
+
+  #chess-shell .board-row {
+    max-width: 100%;
+    gap: 6px;
+    justify-content: center;
+  }
+
+  #chess-shell .theme-picker {
+    display: none;
+  }
+
+  #chess-shell .topbar-actions .btn {
+    height: 28px;
+    padding: 0 7px;
+    font-size: 11px;
   }
 }
